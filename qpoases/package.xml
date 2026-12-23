@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>qpoases</name>
+  <version>3.1.0</version>
+  <description>qpOASES C++ optimization library packaged for ROS 2.</description>
+  <maintainer email="georg.bartels@cs.uni-bremen.de">Georg Bartels</maintainer>
+  <license>LGPL-2.1</license>
+  <url>https://projects.coin-or.org/qpOASES</url>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

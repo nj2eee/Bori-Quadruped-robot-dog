@@ -1,0 +1,15 @@
+# Calibration file for servos in Pavlov-mini robot 
+
+# leg fr
+# hip1
+     calAngles:      0.00, 45.00
+     servoPositions: 1000.00, 1700.00
+     angleValues:    1000.00, 1700.00
+# hip2
+     calAngles:      0.00, 45.00
+     servoPositions: 2290.00, 1640.00
+     angleValues:    2290.00, 1640.00
+# knee
+     calAngles:      -45.00, -135.00
+     servoPositions: 790.00, 2190.00
+     angleValues:    790.00, 2190.00

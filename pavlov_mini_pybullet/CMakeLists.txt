@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.8)
+project(pavlov_mini_pybullet)
+find_package(ament_cmake REQUIRED)
+install(PROGRAMS scripts/pavlov_mini_pybullet_node.py DESTINATION lib/${PROJECT_NAME})
+install(FILES scripts/pavlov_mini_sim.py DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch worlds world_mesh DESTINATION share/${PROJECT_NAME})
+ament_package()

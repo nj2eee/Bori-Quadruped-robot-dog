@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""ROS 2 interface to the PyBullet Pavlov Mini simulation."""
+import pathlib
+import tempfile
+
+import numpy as np
+import pybullet as pb
+import pybullet_data
+import rclpy
+from ament_index_python.packages import get_package_share_directory
+from pavlov_mini_msgs.msg import ContactDetection
+from rclpy.node import Node
+from sensor_msgs.msg import Imu, JointState, LaserScan
+
+from pavlov_mini_sim import PavlovMiniSim
+
+
+class PavlovMiniPybullet(Node):
+    def __init__(self):
+        super().__init__('pavlov_mini_pybullet_node')
+        self.declare_parameter('robot_name', 'pavlov_mini')
+        self.declare_parameter('urdf_file', '')
+        self.declare_parameter('use_gui', False)
+        robot_name = self.get_parameter('robot_name').value
+        urdf_file = self.get_parameter('urdf_file').value
+        if not urdf_file:
+            urdf_file = str(pathlib.Path(get_package_share_directory('pavlov_mini_description')) / 'urdf' / 'pavlov_mini.urdf')
+        desc_share = pathlib.Path(get_package_share_directory('pavlov_mini_description'))
+        urdf_text = pathlib.Path(urdf_file).read_text()
+        urdf_text = urdf_text.replace('package://pavlov_mini_description/', str(desc_share) + '/')
+        temp = tempfile.NamedTemporaryFile(mode='w', suffix='.urdf', prefix='pavlov_mini_ros2_', delete=False)
+        temp.write(urdf_text)
+        temp.close()
+        self._temp_urdf = pathlib.Path(temp.name)
+        gui = bool(self.get_parameter('use_gui').value)
+        client = pb.connect(pb.GUI if gui else pb.DIRECT)
+        if client < 0:
+            raise RuntimeError('PyBullet connection failed')
+        pb.setAdditionalSearchPath(pybullet_data.getDataPath())
+        pb.setTimeStep(0.001)
+        pb.setGravity(0.0, 0.0, -9.8)
+        self.ground = pb.loadURDF('plane.urdf', [0.0, 0.0, 0.0])
+        world_path = pathlib.Path(get_package_share_directory('pavlov_mini_pybullet')) / 'worlds' / 'room.urdf'
+        if world_path.exists():
+            pb.loadURDF(str(world_path), [0.0, 0.0, 0.0])
+        pb.changeDynamics(self.ground, -1, lateralFriction=1.0, spinningFriction=0.01, rollingFriction=0.01)
+        self.sim = PavlovMiniSim(str(self._temp_urdf), [0.0, 0.0, 0.26], [0.0, 0.0, 0.0], self.ground, self.get_logger())
+        self.joint_state = JointState()
+        self.joint_state.name = self.sim.getRevoluteJointNames()
+        self.contact_msg = ContactDetection()
+        self.joint_pub = self.create_publisher(JointState, f'/{robot_name}/joints_state', 10)
+        self.imu_pub = self.create_publisher(Imu, f'/{robot_name}/imu_data', 10)
+        self.contact_pub = self.create_publisher(ContactDetection, f'/{robot_name}/contact_detection', 10)
+        self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
+        self.control_sub = self.create_subscription(JointState, f'/{robot_name}/joints_control', self.on_joint_control, 10)
+        self.timer = self.create_timer(0.001, self.step)
+        self.get_logger().info(f'PyBullet simulation running in {"GUI" if gui else "DIRECT"} mode')
+
+    def on_joint_control(self, message):
+        self.sim.setJointPosition(message.position)
+
+    def step(self):
+        pb.stepSimulation()
+        now = self.get_clock().now().to_msg()
+        self.joint_state.header.stamp = now
+        pos, vel, effort = self.sim.getMotorJointStates()
+        self.joint_state.position = list(pos)
+        self.joint_state.velocity = list(vel)
+        self.joint_state.effort = list(effort)
+        self.joint_pub.publish(self.joint_state)
+        self.contact_msg.header.stamp = now
+        self.contact_msg.feet_stance = [bool(value) for value in self.sim.getFeetContact()]
+        self.contact_pub.publish(self.contact_msg)
+        _, _, orientation, angular_velocity, acceleration, _ = self.sim.getRobotState()
+        imu = Imu()
+        imu.header.stamp = now
+        imu.header.frame_id = 'base_link'
+        imu.orientation.x, imu.orientation.y, imu.orientation.z, imu.orientation.w = orientation
+        imu.angular_velocity.x, imu.angular_velocity.y, imu.angular_velocity.z = angular_velocity
+        imu.linear_acceleration.x, imu.linear_acceleration.y, imu.linear_acceleration.z = acceleration
+        self.imu_pub.publish(imu)
+        angles, ranges = self.sim.getLidarData()
+        scan = LaserScan()
+        scan.header.stamp = now
+        scan.header.frame_id = 'lidar_link'
+        scan.angle_min = float(angles[0])
+        scan.angle_max = float(angles[-1])
+        scan.angle_increment = float(angles[1] - angles[0]) if len(angles) > 1 else 0.0
+        scan.scan_time = 0.1
+        scan.time_increment = 0.0
+        scan.range_min = 0.01
+        scan.range_max = 8.0
+        scan.ranges = ranges.tolist()
+        scan_pub = self.scan_pub
+        scan.intensities = []
+        scan_pub.publish(scan)
+
+    def destroy_node(self):
+        try:
+            pb.disconnect()
+        except Exception:
+            pass
+        self._temp_urdf.unlink(missing_ok=True)
+        super().destroy_node()
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = PavlovMiniPybullet()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

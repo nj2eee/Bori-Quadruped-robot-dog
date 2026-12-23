@@ -1,0 +1,13 @@
+int32 servo_index
+bool set_calibration_servo
+float32 min_cal_angle
+float32 max_cal_angle
+float32 min_pos_servo
+float32 max_pos_servo
+float32 min_pos_angle
+float32 max_pos_angle
+float32 min_lim_angle
+float32 max_lim_angle
+---
+bool result
+string info

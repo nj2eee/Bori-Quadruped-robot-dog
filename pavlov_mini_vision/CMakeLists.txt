@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.8)
+project(pavlov_mini_vision)
+find_package(ament_cmake REQUIRED)
+install(PROGRAMS scripts/publish_camera_view_node.py DESTINATION lib/${PROJECT_NAME})
+ament_package()
