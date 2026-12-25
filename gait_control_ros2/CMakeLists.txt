@@ -84,4 +84,9 @@ target_link_libraries(bori_controller PRIVATE Eigen3::Eigen rclcpp::rclcpp urdf:
   ${geometry_msgs_TARGETS} ${sensor_msgs_TARGETS} ${pavlov_mini_msgs_TARGETS})
 install(TARGETS bori_controller DESTINATION lib/${PROJECT_NAME})
 
+add_executable(bori_sample src/bori_sample.cpp src/kinematics.cpp)
+target_include_directories(bori_sample PRIVATE include)
+target_link_libraries(bori_sample PRIVATE Eigen3::Eigen rclcpp::rclcpp urdf::urdf ${sensor_msgs_TARGETS} ${geometry_msgs_TARGETS} ${pavlov_mini_msgs_TARGETS})
+install(TARGETS bori_sample DESTINATION lib/${PROJECT_NAME})
+
 ament_package()

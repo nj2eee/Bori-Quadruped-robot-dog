@@ -18,16 +18,20 @@ from pavlov_mini_msgs.srv import SetGait
 from sensor_msgs.msg import JointState
 
 
-def command(keys):
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'pavlov_mini_pybullet/scripts'))
+from bori_modes import velocity
+
+
+def control(keys):
     def axis(plus, minus):
         return int(bool(keys.intersection(plus))) - int(bool(keys.intersection(minus)))
-    msg = Twist()
-    if pg.K_SPACE not in keys:
-        slow = bool(keys.intersection((pg.K_LSHIFT, pg.K_RSHIFT)))
-        msg.linear.x = (.06 if slow else .16) * axis([pg.K_w, pg.K_UP], [pg.K_s, pg.K_DOWN])
-        msg.linear.y = (.03 if slow else .07) * axis([pg.K_a], [pg.K_d])
-        msg.angular.z = (.25 if slow else .65) * axis([pg.K_q, pg.K_LEFT], [pg.K_e, pg.K_RIGHT])
-    return msg
+    if pg.K_SPACE in keys:
+        return 'Stop', Twist()
+    return velocity(axis([pg.K_w, pg.K_UP], [pg.K_s, pg.K_DOWN]),
+                    axis([pg.K_a], [pg.K_d]),
+                    axis([pg.K_q, pg.K_LEFT], [pg.K_e, pg.K_RIGHT]),
+                    bool(keys.intersection((pg.K_LCTRL, pg.K_RCTRL))),
+                    bool(keys.intersection((pg.K_LSHIFT, pg.K_RSHIFT))))
 
 
 class Viewer:
@@ -74,7 +78,7 @@ class Viewer:
         label(18,12,'BORI   /   SIM',self.bold,'#ffad62')
         label(255,12,state,self.bold,'#76ebce')
         label(645,14,f'{speed:5.1f} cm/s')
-        label(15,560,'W/S  Forward/back    A/D  Strafe    Q/E  Turn    Shift  Slow    Space  Stop    Esc  Exit')
+        label(15,560,'W/S Move   A/D Strafe   Q/E Turn   Ctrl Slow   Shift Run   Space Stop   Esc Exit')
         pg.display.flip()
 
 
@@ -116,10 +120,10 @@ def drive(node, launch):
             fresh = len(data)==2 and all(now-t < .3 for t,_ in data.values())
             if not ready or not fresh or not pg.key.get_focused():
                 keys.clear()
-            msg = command(keys)
+            mode, msg = control(keys)
             vel.publish(msg)
             moving = msg.linear.x or msg.linear.y or msg.angular.z
-            state = 'Walking' if moving else 'Ready   /   Hold W to walk'
+            state = mode if moving else 'Ready   /   Hold W to walk'
             if not pg.key.get_focused():
                 state = 'Click here to drive'
             if not ready or not fresh:

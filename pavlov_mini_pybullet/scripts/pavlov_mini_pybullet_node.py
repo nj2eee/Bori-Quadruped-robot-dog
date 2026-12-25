@@ -16,6 +16,7 @@ from geometry_msgs.msg import PoseStamped, Twist
 from pavlov_mini_msgs.srv import SetGait
 from sensor_msgs.msg import Imu, JointState, LaserScan
 
+from bori_modes import velocity
 from pavlov_mini_sim import PavlovMiniSim
 
 
@@ -61,6 +62,8 @@ class PavlovMiniPybullet(Node):
             self.driving = False
             self.blocked = False
             self.deadline = 0.
+            self.label = -1
+            self.mode = None
             self.keyboard = self.create_timer(.04, self.keys)
         self.joint_state = JointState()
         self.joint_state.name = self.sim.getRevoluteJointNames()
@@ -82,11 +85,13 @@ class PavlovMiniPybullet(Node):
         pb.resetDebugVisualizerCamera(.57, 32+yaw, -19, [pos[0],pos[1],.1])
         events = pb.getKeyboardEvents()
         down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
+        down.update(k+32 for k in tuple(down) if 65 <= k <= 90)
         def axis(a, b):
             return int(bool(down.intersection(a))) - int(bool(down.intersection(b)))
         x = axis([ord('w'),pb.B3G_UP_ARROW],[ord('s'),pb.B3G_DOWN_ARROW])
         y = axis([ord('a')],[ord('d')])
         z = axis([ord('q'),pb.B3G_LEFT_ARROW],[ord('e'),pb.B3G_RIGHT_ARROW])
+        mode, target = velocity(x, y, z, pb.B3G_CONTROL in down, pb.B3G_SHIFT in down)
         moving = bool(x or y or z)
         now = time.monotonic()
         if not moving:
@@ -103,8 +108,14 @@ class PavlovMiniPybullet(Node):
             if self.blocked or not moving:
                 self.driving = False
             elif self.walk.done() and self.walk.result().result:
-                msg.linear.x, msg.linear.y, msg.angular.z = .16*x, .07*y, .65*z
+                msg = target
             self.vel.publish(msg)
+        label = 'Release keys' if self.blocked else mode if self.driving else 'Ready'
+        if label != self.mode:
+            self.label = pb.addUserDebugText(label, [0,0,.115], [.05,.1,.2], 1.4,
+                                             parentObjectUniqueId=self.sim.robot,
+                                             replaceItemUniqueId=self.label)
+            self.mode = label
 
     def on_joint_control(self, message):
         names = self.joint_state.name
