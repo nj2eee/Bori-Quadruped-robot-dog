@@ -45,7 +45,9 @@ Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if 
 
 ### Four-legged sit
 
-Stop walking and wait one second. Tap **T** to lower all four legs evenly. Bori stays down with IMU correction active until you tap **T** again to stand. Allow one second for each transition. The ROS trick service accepts `sit` and `stand`. Stand before asking for other tricks.
+Stop walking and wait one second. Tap **T** to lower all four legs evenly. Bori stays down with IMU correction active until you tap **T** again to stand. Allow one second for each transition.
+
+While down, hold **W/S** to crawl forward or backward, **A/D** to move sideways and **Q/E** to turn. The arrow keys also work. Release movement keys or press **Space** to stop in the low pose. The feet lift in diagonal pairs as Bori moves. Shift is capped to a short stride. Release movement keys and tap **T** to stand. The ROS trick service accepts `sit` and `stand`. Stand before asking for other tricks.
 
 ![Bori lowering onto four paws and standing again](docs/bori-sit.gif)
 

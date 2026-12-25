@@ -1,6 +1,7 @@
 // Conservative open-loop diagonal steps using Pavlov's analytic leg IK.
 #include <algorithm>
 #include <array>
+#include <std_msgs/msg/string.hpp>
 #include <chrono>
 #include <cmath>
 #include "bori_gait.h"
@@ -30,6 +31,16 @@ int main(int argc, char **argv) {
     bool walk = false;
     Twist request;
     auto last = Clock::now(), previous = last;
+    bool low = false;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr posture;
+    if (sim) {
+        posture = node->create_subscription<std_msgs::msg::String>(prefix+"action", 1,
+            [&](std_msgs::msg::String::ConstSharedPtr state) {
+                bool next = state->data == "sit";
+                if (low != next) request = Twist{};
+                low = next;
+            });
+    }
     auto service = node->create_service<Gait>(prefix+"set_gait",
         [&](Gait::Request::SharedPtr req, Gait::Response::SharedPtr res) {
             auto name = req->gait_filename;
@@ -53,7 +64,14 @@ int main(int argc, char **argv) {
         if (now-last > 350ms) request = Twist{};
         double dt = std::min(.025, std::chrono::duration<double>(now-previous).count());
         previous = now;
-        gait.advance(dt, request.linear.x, request.linear.y, request.angular.z, .23);
+        if (low) {
+            // Keep the shorter legs within reach even on combined stick inputs.
+            gait.advance(dt, std::clamp(request.linear.x, -.12, .18),
+                         std::clamp(request.linear.y, -.055, .055),
+                         std::clamp(request.angular.z, -.5, .5), .45, true);
+        } else {
+            gait.advance(dt, request.linear.x, request.linear.y, request.angular.z, .23);
+        }
         cmd.header.stamp = node->now();
         pub->publish(cmd);
     });

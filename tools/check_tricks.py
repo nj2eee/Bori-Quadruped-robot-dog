@@ -2,7 +2,7 @@
 import time
 import math
 import rclpy
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Twist
 from std_msgs.msg import String
 from pavlov_mini_msgs.srv import SetGait
 from pavlov_mini_msgs.msg import ContactDetection
@@ -12,6 +12,8 @@ def main():
     rclpy.init()
     node = rclpy.create_node('check_tricks',namespace='/bori_sim')
     service = node.create_client(SetGait,'trick')
+    gait = node.create_client(SetGait,'set_gait')
+    vel = node.create_publisher(Twist,'vel_cmd',1)
     states, poses, feet = [], [], []
     node.create_subscription(String,'action',lambda m: states.append(m.data),1)
     node.create_subscription(PoseStamped,'ground_truth',lambda m: poses.append(m.pose),1)
@@ -22,8 +24,8 @@ def main():
         while time.monotonic()<end:
             rclpy.spin_once(node,timeout_sec=.02)
 
-    def request(name):
-        future = service.call_async(SetGait.Request(gait_filename=name))
+    def request(name, client=service):
+        future = client.call_async(SetGait.Request(gait_filename=name))
         rclpy.spin_until_future_complete(node,future,timeout_sec=3)
         assert future.done()
         return future.result()
@@ -44,6 +46,29 @@ def main():
               'paw contact fractions',[sum(f[i] for f in feet)/len(feet) for i in range(4)],flush=True)
         assert all(.095<p.position.z<.12 and p.orientation.x**2+p.orientation.y**2<.001 for p in poses)
         assert all(any(f[i] for f in feet[j:j+12]) for i in range(4) for j in range(0,len(feet)-11,12))
+        assert request('walk',gait).result
+        for x,y,z in [(.16,0.,0.),(-.16,0.,0.),(0.,.07,0.),(0.,0.,.65)]:
+            start = poses[-1]
+            poses.clear()
+            feet.clear()
+            cmd = Twist()
+            cmd.linear.x,cmd.linear.y,cmd.angular.z = x,y,z
+            for _ in range(40):
+                vel.publish(cmd)
+                spin(.05)
+            vel.publish(Twist())
+            spin(.8)
+            end = poses[-1]
+            dx,dy = end.position.x-start.position.x,end.position.y-start.position.y
+            turn = end.orientation.z-start.orientation.z
+            print('crawl',x,y,z,'dx dy quaternion dz',dx,dy,turn,
+                  'height',min(p.position.z for p in poses),max(p.position.z for p in poses),flush=True)
+            assert states[-1]=='sit' and all(.09<p.position.z<.125 for p in poses)
+            assert all(len({f[i] for f in feet})==2 for i in range(4))
+            assert x*dx+y*dy+z*turn>.001
+        assert request('stop',gait).result
+        spin(.6)
+        assert poses[-1].position.z<.12
         assert request('stand').result
         spin(2.5)
         assert states[-1]=='idle' and poses[-1].position.z>.145

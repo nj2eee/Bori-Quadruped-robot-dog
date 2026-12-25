@@ -17,7 +17,7 @@ Fixed-step trials use the same C++ gait and Python motor loop as the simulator. 
 
 ## Actions and reproduction
 
-The four-legged sit held the body at 10.85–10.88 cm during a four-second observation. Each paw registered contact in every 12-sample window despite brief gaps in individual contact readings. The test also verifies rejection of a jump during sitting and recovery to standing.
+The four-legged sit held the body at 10.85–10.88 cm during a four-second observation. Each paw registered contact in every 12-sample window despite brief gaps in individual contact readings. The test also verifies rejection of a jump during sitting and recovery to standing. The low gait test measured 27.4 cm forward, 25.8 cm backward and 10.2 cm sideways across separate commands. Body height stayed within 10.6–10.9 cm (rounded) including the turn. The sideways trial drifted about 2 cm backward.
 
 The handshake raises and oscillates one paw. The seated beg shifts support to the rear and raises both front paws. The jump uses a crouch, leg extension, tuck and recovery. No external jump force is applied. The base rose from about 16.0 cm to 18.2 cm with 12 consecutive simulation steps (50 ms) without ground contact in the direct test. The ROS service test confirmed each motion and upright recovery. The recorded GIF is from the direct physics test.
 

@@ -37,6 +37,12 @@ class Modes(unittest.TestCase):
                 PavlovMiniPybullet.keys(node)
                 node.vel.publish.assert_called_once()
                 self.assertEqual(node.vel.publish.call_args.args[0].linear.x,expected)
+            node.action = 'sit'
+            api.getKeyboardEvents.return_value = {}  # Release Space before driving.
+            PavlovMiniPybullet.keys(node)
+            api.getKeyboardEvents.return_value = {ord('w'):pb.KEY_IS_DOWN}
+            PavlovMiniPybullet.keys(node)
+            self.assertGreater(node.vel.publish.call_args.args[0].linear.x,0)
             for key,action in [('h','shake'),('b','beg'),('j','jump'),('t','sit'),('t','stand')]:
                 node.action = 'sit' if action == 'stand' else ''
                 node.trick = Mock()

@@ -128,7 +128,7 @@ def drive(node, launch):
                 ready = future.result().result
             now = time.monotonic()
             fresh = len(data)==2 and all(now-t < .3 for t,_ in data.values())
-            if status[0]!='idle' or not ready or not fresh or not pg.key.get_focused():
+            if status[0] not in ('idle','sit') or not ready or not fresh or not pg.key.get_focused():
                 keys.clear()
             mode, msg = control(keys)
             vel.publish(msg)
@@ -145,7 +145,7 @@ def drive(node, launch):
                     speed = 100*math.hypot(p.x-last[1],p.y-last[2])/(now-last[0])
                 last = (now,p.x,p.y)
             if status[0]!='idle':
-                state = status[0].title()
+                state = 'Crawl' if status[0]=='sit' and moving else status[0].title()
             view.draw(pose,data.get('joints',(0,None))[1],state,speed)
             clock.tick(25)
     finally:

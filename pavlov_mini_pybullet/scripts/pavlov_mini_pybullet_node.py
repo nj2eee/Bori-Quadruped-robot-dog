@@ -146,7 +146,7 @@ class PavlovMiniPybullet(Node):
         y = axis([ord('a')],[ord('d')])
         z = axis([ord('q'),pb.B3G_LEFT_ARROW],[ord('e'),pb.B3G_RIGHT_ARROW])
         mode, target = velocity(x, y, z, pb.B3G_CONTROL in down, pb.B3G_SHIFT in down)
-        moving = bool(x or y or z) and not self.action
+        moving = bool(x or y or z) and self.action in ('','sit')
         now = time.monotonic()
         if not moving:
             self.blocked = False
@@ -165,7 +165,7 @@ class PavlovMiniPybullet(Node):
                 msg = target
             self.vel.publish(msg)
         label = 'Release keys' if self.blocked else mode if self.driving else 'Ready'
-        label = self.action or label
+        label = 'Crawl' if self.action == 'sit' and self.driving else self.action or label
         if label != self.mode:
             self.label = pb.addUserDebugText(label, [0,0,.115], [.05,.1,.2], 1.4,
                                              parentObjectUniqueId=self.sim.robot,
@@ -196,14 +196,14 @@ class PavlovMiniPybullet(Node):
         if not self.started:
             return
         if self.motors:
-            self.motors.straight = self.tick >= self.turn_until and not self.action
+            self.motors.straight = self.tick >= self.turn_until and self.action in ('','sit')
             command = self.requested
             if self.action:
                 elapsed = (self.tick-self.start_tick)/240
                 if self.action != 'sit' and elapsed >= DURATION.get(self.action,SIT_TIME):
                     self.action = ''
                     self.idle_since = self.tick
-                else:
+                elif self.action != 'sit' or elapsed < SIT_TIME:
                     command = targets(self.motors.joints,self.action,elapsed)
             self.motors.step(command,self.action in ('','sit','stand'))
             if self.tick%12 == 0:
