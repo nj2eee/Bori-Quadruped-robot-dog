@@ -7,3 +7,6 @@ __pycache__/
 /log/
 .venv/
 *.local.json
+
+/Bori Live.app/
+/BoriLive.status

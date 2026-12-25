@@ -2,6 +2,10 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## Bori Live on macOS
+
+[Build and run the HP Webcam 1300 preview](tools/hp_mac/README.md) directly on a Mac. Click the detection button or press **D** to pause or resume OpenCV while the camera stays live. This preview runs locally and has no connection to the ROS 2 gait controller.
+
 ## HP Webcam 1300 and BNO085 on the Pi
 
 [Calibration, operating limits and test results](docs/hp-imu.md) cover the optional ROS 2 controller. It estimates slope on a straight test lane with visible parallel borders, flags repeated step edges, and trims leg extension from BNO085 roll, pitch and angular velocity. Stair candidates stop walking. Physical validation is pending. The earlier PyBullet course uses privileged terrain data and cannot predict this controller’s hardware performance.
