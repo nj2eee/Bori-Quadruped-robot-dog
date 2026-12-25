@@ -10,6 +10,7 @@ import rclpy
 from ament_index_python.packages import get_package_share_directory
 from pavlov_mini_msgs.msg import ContactDetection
 from rclpy.node import Node
+from geometry_msgs.msg import PoseStamped
 from sensor_msgs.msg import Imu, JointState, LaserScan
 
 from pavlov_mini_sim import PavlovMiniSim
@@ -37,14 +38,14 @@ class PavlovMiniPybullet(Node):
         if client < 0:
             raise RuntimeError('PyBullet connection failed')
         pb.setAdditionalSearchPath(pybullet_data.getDataPath())
-        pb.setTimeStep(0.001)
+        pb.setTimeStep(1/240)
         pb.setGravity(0.0, 0.0, -9.8)
         self.ground = pb.loadURDF('plane.urdf', [0.0, 0.0, 0.0])
         world_path = pathlib.Path(get_package_share_directory('pavlov_mini_pybullet')) / 'worlds' / 'room.urdf'
         if world_path.exists():
-            pb.loadURDF(str(world_path), [0.0, 0.0, 0.0])
+            pb.loadURDF(str(world_path), [0.0, 0.0, 0.0], useFixedBase=True)
         pb.changeDynamics(self.ground, -1, lateralFriction=1.0, spinningFriction=0.01, rollingFriction=0.01)
-        self.sim = PavlovMiniSim(str(self._temp_urdf), [0.0, 0.0, 0.26], [0.0, 0.0, 0.0], self.ground, self.get_logger())
+        self.sim = PavlovMiniSim(str(self._temp_urdf), [0.0, 0.0, 0.17], [0.0, 0.0, 0.0], self.ground, self.get_logger())
         self.joint_state = JointState()
         self.joint_state.name = self.sim.getRevoluteJointNames()
         self.contact_msg = ContactDetection()
@@ -53,14 +54,34 @@ class PavlovMiniPybullet(Node):
         self.contact_pub = self.create_publisher(ContactDetection, f'/{robot_name}/contact_detection', 10)
         self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
         self.control_sub = self.create_subscription(JointState, f'/{robot_name}/joints_control', self.on_joint_control, 10)
-        self.timer = self.create_timer(0.001, self.step)
+        self.truth = self.create_publisher(PoseStamped, f'/{robot_name}/ground_truth', 10)
+        self.started = False
+        self.tick = 0
+        self.timer = self.create_timer(1/240, self.step)
         self.get_logger().info(f'PyBullet simulation running in {"GUI" if gui else "DIRECT"} mode')
 
     def on_joint_control(self, message):
-        self.sim.setJointPosition(message.position)
+        names = self.joint_state.name
+        if (len(message.name) != 12 or len(message.position) != 12 or
+                set(message.name) != set(names) or not np.isfinite(message.position).all()):
+            self.get_logger().error('Expected 12 finite named joints')
+            return
+        targets = dict(zip(message.name, message.position))
+        angles = [targets[name] for name in names]
+        if not self.started:
+            # Start in the controller's standing pose before releasing gravity.
+            for idx, angle in zip(self.sim.index_revolute_joints, angles):
+                pb.resetJointState(self.sim.robot, idx, angle)
+            self.started = True
+        self.sim.setJointPosition(angles)
 
     def step(self):
+        if not self.started:
+            return
         pb.stepSimulation()
+        self.tick += 1
+        if self.tick % 2:
+            return
         now = self.get_clock().now().to_msg()
         self.joint_state.header.stamp = now
         pos, vel, effort = self.sim.getMotorJointStates()
@@ -71,7 +92,7 @@ class PavlovMiniPybullet(Node):
         self.contact_msg.header.stamp = now
         self.contact_msg.feet_stance = [bool(value) for value in self.sim.getFeetContact()]
         self.contact_pub.publish(self.contact_msg)
-        _, _, orientation, angular_velocity, acceleration, _ = self.sim.getRobotState()
+        position, _, orientation, angular_velocity, acceleration, _ = self.sim.getRobotState()
         imu = Imu()
         imu.header.stamp = now
         imu.header.frame_id = 'base_link'
@@ -79,6 +100,13 @@ class PavlovMiniPybullet(Node):
         imu.angular_velocity.x, imu.angular_velocity.y, imu.angular_velocity.z = angular_velocity
         imu.linear_acceleration.x, imu.linear_acceleration.y, imu.linear_acceleration.z = acceleration
         self.imu_pub.publish(imu)
+        pose = PoseStamped()
+        pose.header.stamp, pose.header.frame_id = now, 'world'
+        pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = position
+        pose.pose.orientation = imu.orientation
+        self.truth.publish(pose)
+        if self.tick % 24:
+            return
         angles, ranges = self.sim.getLidarData()
         scan = LaserScan()
         scan.header.stamp = now
@@ -109,11 +137,11 @@ def main(args=None):
     node = PavlovMiniPybullet()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':

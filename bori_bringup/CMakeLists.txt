@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.10)
+project(bori_bringup)
+find_package(ament_cmake REQUIRED)
+install(PROGRAMS scripts/bridge.py scripts/check_walk.py DESTINATION lib/${PROJECT_NAME})
+install(FILES scripts/protocol.py DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+ament_package()

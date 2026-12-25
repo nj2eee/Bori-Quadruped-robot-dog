@@ -12,6 +12,7 @@ class ManualControlNode(Node):
         super().__init__('manual_velocity_control')
         self.declare_parameter('robot_name', 'pavlov_mini')
         robot = self.get_parameter('robot_name').value
+        self.walk_gait = 'walk' if robot in ('bori', 'bori_sim') else 'diagonal_fast'
         pygame.init()
         pygame.display.set_caption('Pavlov Mini manual control')
         self.screen = pygame.display.set_mode((640, 160))
@@ -40,6 +41,8 @@ class ManualControlNode(Node):
             if event.type == pygame.QUIT:
                 rclpy.shutdown()
                 return
+            if event.type == pygame.WINDOWFOCUSLOST:
+                self.pressed.clear()
             if event.type == pygame.KEYDOWN:
                 self.pressed.add(event.key)
                 if event.key == pygame.K_c:
@@ -47,7 +50,7 @@ class ManualControlNode(Node):
                 elif event.key == pygame.K_x:
                     req = ConnectServos.Request(); req.connect = False; self._call(self.connect_client, req)
                 elif event.key in (pygame.K_g, pygame.K_SPACE):
-                    req = SetGait.Request(); req.gait_filename = 'diagonal_fast' if event.key == pygame.K_g else 'stop'; self._call(self.gait_client, req)
+                    req = SetGait.Request(); req.gait_filename = self.walk_gait if event.key == pygame.K_g else 'stop'; self._call(self.gait_client, req)
             elif event.type == pygame.KEYUP:
                 self.pressed.discard(event.key)
         keys = self.pressed

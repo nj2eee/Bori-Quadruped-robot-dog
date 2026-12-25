@@ -240,6 +240,7 @@ void GaitControl::imuDataCB(sensor_msgs::msg::Imu::ConstSharedPtr msg){
 }
 
 void GaitControl::contactDetectionCB(pavlov_mini_msgs::msg::ContactDetection::ConstSharedPtr msg){
+    if (msg->feet_stance.size() != 4) return;
     this->contact_detection_msg = *msg;
     this->contact_fl = this->contact_detection_msg.feet_stance[0];
     this->contact_fr = this->contact_detection_msg.feet_stance[1];
@@ -256,6 +257,11 @@ void GaitControl::jointStateCB(sensor_msgs::msg::JointState::ConstSharedPtr msg)
 }
 void GaitControl::velCmdCB(geometry_msgs::msg::Twist::ConstSharedPtr msg){
 
+    for (double v : {msg->linear.x, msg->linear.y, msg->linear.z,
+                     msg->angular.x, msg->angular.y, msg->angular.z}) {
+        if (!std::isfinite(v)) return;
+    }
+    last_velocity = std::chrono::steady_clock::now();
     geometry_msgs::msg::TwistStamped cmd_vel;
 
     cmd_vel.twist.linear.x = clipValue( msg->linear.x, -this->max_abs_vel_x, this->max_abs_vel_x  );
@@ -286,7 +292,14 @@ void GaitControl::torsoControlCB(geometry_msgs::msg::PoseStamped::ConstSharedPtr
 void GaitControl::setGaitCB(
     const std::shared_ptr<pavlov_mini_msgs::srv::SetGait::Request> req,
     std::shared_ptr<pavlov_mini_msgs::srv::SetGait::Response> res){
-    this->setGaitFromFile(req->gait_filename);
+    const auto &name = req->gait_filename;
+    if (name.empty() || name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos ||
+        !std::ifstream(gaits_dir + "/" + name + ".gait").good()) {
+        res->result = false;
+        res->info = "Unknown gait";
+        return;
+    }
+    this->setGaitFromFile(name);
     res->result = true;
     res->info = "set gait successfully";
 }
@@ -891,6 +904,11 @@ void GaitControl::mainNodeThread(){
     float dt = (nh->now() - this->dtTimer).seconds();
     this->dtTimer = nh->now();
 
+    if (std::chrono::steady_clock::now() - last_velocity > std::chrono::milliseconds(350)) {
+        vel_cmd = geometry_msgs::msg::TwistStamped{};
+        filter_vel_cmd = FilterSmooth{};
+        filter_vel_cmd.setFactor(filter_vel_cmd_factor);
+    }
     this->computeRobotState(dt);
     this->computePredictiveSupportPolygon();
 
@@ -1611,9 +1629,11 @@ int main(int argc, char **argv) {
     const std::string sequences_dir = nh->declare_parameter<std::string>("sequences_dir", share_dir + "/sequences");
 
     GaitControl node(nh, robot_name, urdf_path, legs_format, gaits_dir, sequences_dir);
+    rclcpp::WallRate rate(500.0);
     while (rclcpp::ok()) {
-        node.mainNodeThread();
         rclcpp::spin_some(nh);
+        node.mainNodeThread();
+        rate.sleep();
     }
     rclcpp::shutdown();
     return 0;

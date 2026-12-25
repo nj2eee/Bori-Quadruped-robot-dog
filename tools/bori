@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run from a clean Ubuntu shell. Keep ROS packages and virtualenv separate.
+set -eo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+source /opt/ros/lyrical/setup.bash
+export ROS_AUTOMATIC_DISCOVERY_RANGE="${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}"
+py="${BORI_PYTHON:-$root/.venv/bin/python}"
+if [[ "$1" = build ]]; then
+    export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-1}"
+    colcon build --executor sequential --base-paths "$root" "${@:2}"
+    exit
+fi
+if [[ ! -f install/setup.bash ]]; then
+    echo 'Run ./tools/bori build first' >&2
+    exit 1
+fi
+source install/setup.bash
+case "$1" in
+    sensors|hardware)
+        exec ros2 launch bori_bringup bori.launch.py mode:="$1" "${@:2}" ;;
+    sim|test)
+        if [[ ! -x "$py" ]]; then py=python3; fi
+        "$py" -c 'import pybullet, scipy, rclpy, numpy'
+        if [[ "$1" = sim ]]; then
+            exec ros2 launch bori_bringup bori.launch.py mode:=sim python:="$py" "${@:2}"
+        fi
+        export ROS_DOMAIN_ID="${BORI_TEST_DOMAIN:-83}"
+        python3 -m unittest discover -s bori_bringup/test
+        python3 bori_bringup/test/serial_loopback.py
+        exec python3 tools/run_sim_test.py "$py" ;;
+    *) echo "Usage: $0 build|test|sim|sensors|hardware" >&2; exit 2 ;;
+esac

@@ -1,0 +1,3 @@
+(fp_lib_table
+  (lib (name pavlov_mini)(type KiCad)(uri /home/andres/androtics-lab/src/pavlov_mini/electronics/footprint_library)(options "")(descr ""))
+)

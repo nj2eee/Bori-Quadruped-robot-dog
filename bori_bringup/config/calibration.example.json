@@ -1,0 +1,77 @@
+{
+  "verified": false,
+  "joints": {
+    "hip1_fl": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "hip2_fl": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "knee_fl": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "hip1_fr": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "hip2_fr": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "knee_fr": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "hip1_bl": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "hip2_bl": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "knee_bl": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "hip1_br": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "hip2_br": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "knee_br": [
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

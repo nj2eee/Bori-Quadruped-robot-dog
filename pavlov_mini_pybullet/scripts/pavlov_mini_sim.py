@@ -31,6 +31,8 @@ class PavlovMiniSim:
         self.num_joints = pb.getNumJoints(self.robot)
         for index in range(-1, self.num_joints):
             pb.changeVisualShape(self.robot, index, rgbaColor=rgba)
+            if index >= 0 and pb.getJointInfo(self.robot, index)[12].startswith(b'feet_'):
+                pb.changeDynamics(self.robot, index, lateralFriction=1.0)
         self.prev_lin_vel = np.zeros(3)
         self.prev_ang_vel = np.zeros(3)
         self.timer = time.monotonic()
@@ -71,16 +73,16 @@ class PavlovMiniSim:
         distances = np.asarray([hit[2] * max_dist for hit in hits], dtype=float)
         return angles, distances
 
-    def setJointPosition(self, joint_positions, velocity=20.0, kp=1.0, kv=0.3):
+    def setJointPosition(self, joint_positions, velocity=8.0, torque=1.7):
         if len(joint_positions) != len(self.index_revolute_joints):
             self.logger.error(f'Expected {len(self.index_revolute_joints)} joint positions, received {len(joint_positions)}')
             return
         for i, index in enumerate(self.index_revolute_joints):
-            pb.setJointMotorControl2(self.robot, index, pb.POSITION_CONTROL, float(joint_positions[i]), maxVelocity=float(velocity))
+            pb.setJointMotorControl2(self.robot, index, pb.POSITION_CONTROL, float(joint_positions[i]), maxVelocity=float(velocity), force=float(torque))
 
     def getFeetContact(self):
         contacts = np.zeros(4, dtype=bool)
-        foot_order = ('tibia_fl_link', 'tibia_fr_link', 'tibia_bl_link', 'tibia_br_link')
+        foot_order = ('feet_fl', 'feet_fr', 'feet_bl', 'feet_br')
         for contact in pb.getContactPoints(bodyA=self.ground, bodyB=self.robot):
             index = contact[4]
             link = pb.getJointInfo(self.robot, index)[12].decode() if index >= 0 else 'base'

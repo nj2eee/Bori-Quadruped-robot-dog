@@ -78,4 +78,10 @@ install(PROGRAMS scripts/simulate_imu_node.py DESTINATION lib/${PROJECT_NAME})
 install(FILES scripts/parse_gait.py DESTINATION share/${PROJECT_NAME}/scripts)
 install(FILES vendor/qpOASES/LICENSE DESTINATION share/${PROJECT_NAME}/licenses)
 
+add_executable(bori_controller src/bori_node.cpp src/kinematics.cpp)
+target_include_directories(bori_controller PRIVATE include)
+target_link_libraries(bori_controller PRIVATE Eigen3::Eigen rclcpp::rclcpp urdf::urdf
+  ${geometry_msgs_TARGETS} ${sensor_msgs_TARGETS} ${pavlov_mini_msgs_TARGETS})
+install(TARGETS bori_controller DESTINATION lib/${PROJECT_NAME})
+
 ament_package()

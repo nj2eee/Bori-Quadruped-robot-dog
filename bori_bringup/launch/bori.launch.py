@@ -1,0 +1,44 @@
+"""Distinct topic trees keep simulation commands away from real servos."""
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
+from launch_ros.parameter_descriptions import ParameterValue
+
+
+def start(context):
+    def arg(name):
+        return LaunchConfiguration(name).perform(context)
+
+    mode = arg('mode')
+    namespace = 'bori_sim' if mode == 'sim' else 'bori'
+    urdf = PathJoinSubstitution([FindPackageShare('pavlov_mini_description'),
+                                 'urdf', 'pavlov_mini.urdf'])
+    nodes = []
+    if mode != 'sensors':
+        nodes.append(Node(package='gait_control_ros2', executable='bori_controller',
+                          parameters=[{'robot_name': namespace, 'urdf_path': urdf}],
+                          output='screen'))
+    if mode == 'sim':
+        nodes.append(Node(package='pavlov_mini_pybullet', executable='pavlov_mini_pybullet_node.py',
+                          prefix=arg('python'), output='screen',
+                          parameters=[{'robot_name': namespace, 'use_gui': arg('gui') == 'true'}]))
+    else:
+        path = arg('calibration') if mode == 'hardware' else ''
+        if mode == 'hardware' and not path:
+            raise ValueError('Hardware requires calibration:=/absolute/path/to/measured.json')
+        nodes.append(Node(package='bori_bringup', executable='bridge.py', namespace=namespace,
+                          parameters=[{'port': arg('port'), 'calibration': ParameterValue(path, value_type=str)}],
+                          output='screen'))
+    return nodes
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument('mode', default_value='sim', choices=['sim','sensors','hardware']),
+        DeclareLaunchArgument('gui', default_value='false', choices=['true','false']),
+        DeclareLaunchArgument('python', default_value='python3'),
+        DeclareLaunchArgument('port', default_value='/dev/ttyACM0'),
+        DeclareLaunchArgument('calibration', default_value=''),
+        OpaqueFunction(function=start)])

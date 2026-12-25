@@ -1,0 +1,3 @@
+(fp_lib_table
+  (lib (name pavlov_mini_face)(type KiCad)(uri face)(options "")(descr ""))
+)

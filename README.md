@@ -1,1 +1,60 @@
-# Bori-Quadruped-robot-dog
+# Bori quadruped on ROS 2 Lyrical
+
+This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
+
+## Ubuntu 26.04 quick start
+
+Start with ROS 2 Lyrical and colcon installed, in a fresh Bash session without another Pavlov workspace sourced. Clone once into a new directory.
+
+```bash
+git clone -b branch1-gpt https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
+cd bori
+source /opt/ros/lyrical/setup.bash
+sudo apt update
+sudo apt install python3-colcon-common-extensions python3-venv python3-dev build-essential \
+  python3-numpy python3-scipy python3-serial libeigen3-dev ros-lyrical-eigen3-cmake-module \
+  ros-lyrical-urdf ros-lyrical-tf2-eigen ros-lyrical-tf2-geometry-msgs \
+  ros-lyrical-tf2-ros ros-lyrical-ros-base
+python3 -m venv --system-site-packages .venv
+.venv/bin/python -m pip install -r tools/simulation-requirements.txt
+./tools/bori build
+./tools/bori test
+```
+
+If PyBullet is already installed in a compatible virtual environment, skip both venv commands and set `export BORI_PYTHON=/absolute/path/to/venv/bin/python`. Its interpreter must import pybullet, scipy and rclpy. PyBullet may compile from source. The build defaults to one compiler job for small machines. For just the walking packages use `./tools/bori build --packages-up-to bori_bringup`.
+
+**Test** runs protocol checks, a Linux virtual serial link, and headless physics on a separate local ROS domain (83 by default, override with BORI_TEST_DOMAIN). The two bridge error messages during the loopback test are deliberate fault injections. See [validation](VALIDATION.md).
+
+## See Bori walk
+
+In the project directory run `./tools/bori sim gui:=true`. Use `./tools/bori sim` for a headless simulation. Then in another terminal from the same directory:
+
+```bash
+source /opt/ros/lyrical/setup.bash
+source install/setup.bash
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ros2 run bori_bringup check_walk.py
+```
+
+For manual simulation, choose walk, stream a small forward velocity, interrupt the stream with Ctrl+C and request stop.
+
+```bash
+ros2 service call /bori_sim/set_gait pavlov_mini_msgs/srv/SetGait "{gait_filename: walk}"
+ros2 topic pub -r 20 /bori_sim/vel_cmd geometry_msgs/msg/Twist "{linear: {x: 0.05}}"
+# After Ctrl+C
+ros2 service call /bori_sim/set_gait pavlov_mini_msgs/srv/SetGait "{gait_filename: stop}"
+```
+
+Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visualization manual_velocity_control.py --ros-args -p robot_name:=bori_sim`. G selects walk, Space selects stop. W/S, A/D and Q/E request forward/back, sideways and yaw. Validate gamepad axis ranges and neutral on the simulator before considering hardware.
+
+## How the launch works
+
+- `bori_bringup/launch/bori.launch.py` selects exactly one of sim, sensors or hardware. The first uses /bori_sim, the last two use /bori.
+- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, 0.56 s period and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. Limits are ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. This is open-loop stepping. IMU tilt gates hardware operation. Foot contact is telemetry. There is no active balance correction in this controller.
+- `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU and contact only.
+- [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, DS3218 Pro 180° PWM and four Hall sensors. The ST3215-HS serial bus servo requires a different driver.
+- The earlier controller remains available through `ros2 launch gait_control_ros2 gait_control.launch.py` in the pavlov_mini namespace. Its gait files, sequence services and calibration scripts belong to that separate experimental path. Do not run its calibration tool or a second joint publisher against the Bori bridge. Gazebo is a passive model demo. Navigation, camera, face, and LiDAR are outside the walking test.
+
+## Source and design references
+
+Based on [Bori](https://github.com/nj2eee/Bori-Quadruped-robot-dog/commit/548a852019e1554268000b1d7df8b594b42de339) and Andrés Flores' [Pavlov Mini](https://gitlab.com/anflores/pavlov_mini/-/tree/36d35051bb90fa1935a5e07e084e6ab4c818465a). [Print guide and Blender assembly](hardware/pavlov/3D_printing.md), [original parts](hardware/pavlov/components.md), KiCad projects, legacy eyes sketch and SparkFun library are under hardware/pavlov. The original BOM and boards describe the earlier hardware. Check mounts, belt geometry and power design before fabrication. Original ROS 1 workspace, duplicated video, manufacturing backups and caches are excluded from the ROS build. The body sketch derives from the team's USB-serial version. Retain upstream notices. Some original package licenses remain unspecified.

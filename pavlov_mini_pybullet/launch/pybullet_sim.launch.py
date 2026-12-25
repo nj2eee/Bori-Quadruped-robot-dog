@@ -19,7 +19,7 @@ def generate_launch_description():
         Node(
             package='pavlov_mini_pybullet',
             executable='pavlov_mini_pybullet_node.py',
-            prefix='/home/nj2/pavlov-pybullet-venv.uafcRR/bin/python',
+            prefix='python3',
             name='pavlov_mini_pybullet',
             output='screen',
             parameters=[{

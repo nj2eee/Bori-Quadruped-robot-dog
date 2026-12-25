@@ -2,7 +2,7 @@
 import math
 
 import rclpy
-from geometry_msgs.msg import TwistStamped
+from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from sensor_msgs.msg import Imu
 
@@ -14,7 +14,7 @@ class SimulateIMU(Node):
         robot_name = self.get_parameter('robot_name').value
         self.imu_pub = self.create_publisher(Imu, f'/{robot_name}/imu_data', 1)
         self.create_subscription(
-            TwistStamped, f'/{robot_name}/vel_cmd', self.vel_cmd_cb, 1
+            Twist, f'/{robot_name}/vel_cmd', self.vel_cmd_cb, 1
         )
         self.yaw_vel = 0.0
         self.yaw = 0.0
@@ -22,7 +22,7 @@ class SimulateIMU(Node):
         self.timer = self.create_timer(0.02, self.publish_imu)
 
     def vel_cmd_cb(self, message):
-        self.yaw_vel = max(-0.5, min(0.5, message.twist.angular.z))
+        self.yaw_vel = max(-0.5, min(0.5, message.angular.z))
 
     def publish_imu(self):
         dt = 0.02

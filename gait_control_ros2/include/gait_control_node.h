@@ -1,3 +1,4 @@
+#include <chrono>
 #ifndef _gait_control_node_
 #define _gait_control_node_
 
@@ -158,6 +159,7 @@ private:
 
     pavlov_mini_msgs::msg::RobotState robot_state;
     sensor_msgs::msg::JointState joint_state;
+    std::chrono::steady_clock::time_point last_velocity{std::chrono::steady_clock::now()};
     geometry_msgs::msg::TwistStamped vel_cmd;
     geometry_msgs::msg::PoseStamped body_pose_cmd;
     geometry_msgs::msg::PoseStamped body_pose;
