@@ -25,6 +25,12 @@ If PyBullet is already installed in a compatible virtual environment, skip both 
 
 **Test** runs protocol checks, a Linux virtual serial link, and headless physics on a separate local ROS domain (83 by default, override with BORI_TEST_DOMAIN). The two bridge error messages during the loopback test are deliberate fault injections. See [validation](VALIDATION.md).
 
+## Keyboard driving in UTM
+
+Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the native Bullet Physics window. Hold W/S or Up/Down for forward/reverse, A/D to strafe and Q/E or Left/Right to turn. Release to stop, or press Space. Release the keys before switching windows. A continuous input times out after eight seconds. Release and press again to resume. The camera follows the robot. Use Ctrl+C in the launching terminal to exit.
+
+For a separate simulation with a speed display, install python3-pygame and run `./tools/bori drive`. This uses the same controls, adds Shift for low speed, stops on focus loss and exits with Esc. It uses a separate renderer driven by ROS poses and joints. Run one instance per domain. The native view defaults to domain 90 and the speed display to 89.
+
 ## See Bori walk
 
 In the project directory run `./tools/bori sim gui:=true`. Use `./tools/bori sim` for a headless simulation. Then in another terminal from the same directory:
@@ -50,7 +56,7 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## How the launch works
 
 - `bori_bringup/launch/bori.launch.py` selects exactly one of sim, sensors or hardware. The first uses /bori_sim, the last two use /bori.
-- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, 0.56 s period and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. Limits are ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. This is open-loop stepping. IMU tilt gates hardware operation. Foot contact is telemetry. There is no active balance correction in this controller.
+- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, 0.56 s period and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts ±0.16 m/s forward, ±0.07 m/s lateral and ±0.65 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. This is open-loop stepping. IMU tilt gates hardware operation. Foot contact is telemetry. There is no active balance correction in this controller.
 - `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU and contact only.
 - [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, DS3218 Pro 180° PWM and four Hall sensors. The ST3215-HS serial bus servo requires a different driver.
 - The earlier controller remains available through `ros2 launch gait_control_ros2 gait_control.launch.py` in the pavlov_mini namespace. Its gait files, sequence services and calibration scripts belong to that separate experimental path. Do not run its calibration tool or a second joint publisher against the Bori bridge. Gazebo is a passive model demo. Navigation, camera, face, and LiDAR are outside the walking test.

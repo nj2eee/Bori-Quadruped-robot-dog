@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """ROS 2 interface to the PyBullet Pavlov Mini simulation."""
+import os
+import time
 import pathlib
 import tempfile
 
@@ -10,7 +12,8 @@ import rclpy
 from ament_index_python.packages import get_package_share_directory
 from pavlov_mini_msgs.msg import ContactDetection
 from rclpy.node import Node
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Twist
+from pavlov_mini_msgs.srv import SetGait
 from sensor_msgs.msg import Imu, JointState, LaserScan
 
 from pavlov_mini_sim import PavlovMiniSim
@@ -34,7 +37,9 @@ class PavlovMiniPybullet(Node):
         temp.close()
         self._temp_urdf = pathlib.Path(temp.name)
         gui = bool(self.get_parameter('use_gui').value)
-        client = pb.connect(pb.GUI if gui else pb.DIRECT)
+        self.drive = gui and robot_name == 'bori_sim' and os.getenv('BORI_KEYS') == '1'
+        client = (pb.connect(pb.GUI, options='--width=960 --height=640') if self.drive
+                  else pb.connect(pb.GUI if gui else pb.DIRECT))
         if client < 0:
             raise RuntimeError('PyBullet connection failed')
         pb.setAdditionalSearchPath(pybullet_data.getDataPath())
@@ -46,6 +51,17 @@ class PavlovMiniPybullet(Node):
             pb.loadURDF(str(world_path), [0.0, 0.0, 0.0], useFixedBase=True)
         pb.changeDynamics(self.ground, -1, lateralFriction=1.0, spinningFriction=0.01, rollingFriction=0.01)
         self.sim = PavlovMiniSim(str(self._temp_urdf), [0.0, 0.0, 0.17], [0.0, 0.0, 0.0], self.ground, self.get_logger())
+        if self.drive:
+            pb.configureDebugVisualizer(pb.COV_ENABLE_GUI, 0)
+            pb.configureDebugVisualizer(pb.COV_ENABLE_KEYBOARD_SHORTCUTS, 0)
+            pb.changeVisualShape(self.sim.robot, -1, rgbaColor=[.95,.39,.08,1])
+            self.vel = self.create_publisher(Twist, '/bori_sim/vel_cmd', 1)
+            self.gait = self.create_client(SetGait, '/bori_sim/set_gait')
+            self.walk = None
+            self.driving = False
+            self.blocked = False
+            self.deadline = 0.
+            self.keyboard = self.create_timer(.04, self.keys)
         self.joint_state = JointState()
         self.joint_state.name = self.sim.getRevoluteJointNames()
         self.contact_msg = ContactDetection()
@@ -59,6 +75,36 @@ class PavlovMiniPybullet(Node):
         self.tick = 0
         self.timer = self.create_timer(1/240, self.step)
         self.get_logger().info(f'PyBullet simulation running in {"GUI" if gui else "DIRECT"} mode')
+
+    def keys(self):
+        pos, quat = pb.getBasePositionAndOrientation(self.sim.robot)
+        yaw = np.degrees(pb.getEulerFromQuaternion(quat)[2])
+        pb.resetDebugVisualizerCamera(.57, 32+yaw, -19, [pos[0],pos[1],.1])
+        events = pb.getKeyboardEvents()
+        down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
+        def axis(a, b):
+            return int(bool(down.intersection(a))) - int(bool(down.intersection(b)))
+        x = axis([ord('w'),pb.B3G_UP_ARROW],[ord('s'),pb.B3G_DOWN_ARROW])
+        y = axis([ord('a')],[ord('d')])
+        z = axis([ord('q'),pb.B3G_LEFT_ARROW],[ord('e'),pb.B3G_RIGHT_ARROW])
+        moving = bool(x or y or z)
+        now = time.monotonic()
+        if not moving:
+            self.blocked = False
+        if ord(' ') in down or (self.driving and now >= self.deadline):
+            self.blocked = True
+        if moving and not self.blocked and not self.driving and self.gait.service_is_ready():
+            self.walk = self.gait.call_async(SetGait.Request(gait_filename='walk'))
+            self.driving = True
+            # Limit a held key if the OS sends its release to another window.
+            self.deadline = now+8
+        if self.driving or ord(' ') in down:
+            msg = Twist()
+            if self.blocked or not moving:
+                self.driving = False
+            elif self.walk.done() and self.walk.result().result:
+                msg.linear.x, msg.linear.y, msg.angular.z = .16*x, .07*y, .65*z
+            self.vel.publish(msg)
 
     def on_joint_control(self, message):
         names = self.joint_state.name

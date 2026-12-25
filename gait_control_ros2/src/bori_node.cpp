@@ -19,6 +19,10 @@ int main(int argc, char **argv) {
     rclcpp::init(argc, argv);
     auto node = std::make_shared<rclcpp::Node>("bori_controller");
     auto prefix = "/" + node->declare_parameter<std::string>("robot_name", "bori_sim") + "/";
+    const bool sim = prefix == "/bori_sim/";
+    const double max_x = sim ? .16 : .06;
+    const double max_y = sim ? .07 : .03;
+    const double max_turn = sim ? .65 : .25;
     auto path = node->declare_parameter<std::string>("urdf_path", "");
     urdf::Model model;
     if (!model.initFile(path)) throw std::runtime_error("Cannot read URDF");
@@ -52,9 +56,9 @@ int main(int argc, char **argv) {
             request = Twist{};
             if (!walk || !std::isfinite(msg->linear.x) || !std::isfinite(msg->linear.y)
                     || !std::isfinite(msg->angular.z)) return;
-            request.linear.x = std::clamp(msg->linear.x, -.06, .06);
-            request.linear.y = std::clamp(msg->linear.y, -.03, .03);
-            request.angular.z = std::clamp(msg->angular.z, -.25, .25);
+            request.linear.x = std::clamp(msg->linear.x, -max_x, max_x);
+            request.linear.y = std::clamp(msg->linear.y, -max_y, max_y);
+            request.angular.z = std::clamp(msg->angular.z, -max_turn, max_turn);
             last = Clock::now();
         });
     constexpr double period = .56, stance = .62;
