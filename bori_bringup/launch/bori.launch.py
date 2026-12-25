@@ -25,7 +25,14 @@ def start(context):
                           namespace=namespace, output='screen',
                           parameters=[{'camera': ParameterValue(arg('camera'),value_type=str),
                                        'camera_calibration': ParameterValue(camera_config,value_type=str)}]))
-    if mode != 'sensors':
+    twist = arg('twist_test') == 'true'
+    if twist and mode != 'sim':
+        raise ValueError('Twist experiment is simulation only')
+    if twist:
+        nodes.append(Node(package='joy', executable='game_controller_node',
+                          parameters=[{'deadzone': 0.0, 'autorepeat_rate': 30.0}],
+                          remappings=[('joy','/bori_sim/twist_joy')],output='screen'))
+    elif mode != 'sensors':
         nodes.append(Node(package='gait_control_ros2', executable='bori_controller',
                           parameters=[{'robot_name': namespace, 'urdf_path': urdf,
                                        'vision_balance': assisted}],
@@ -33,7 +40,8 @@ def start(context):
     if mode == 'sim':
         nodes.append(Node(package='pavlov_mini_pybullet', executable='pavlov_mini_pybullet_node.py',
                           prefix=arg('python'), output='screen',
-                          parameters=[{'robot_name': namespace, 'use_gui': arg('gui') == 'true'}]))
+                          parameters=[{'robot_name': namespace, 'use_gui': arg('gui') == 'true',
+                                       'twist_test': twist}]))
     else:
         path = arg('calibration') if mode == 'hardware' else ''
         if mode == 'hardware' and not path:
@@ -47,6 +55,7 @@ def start(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('mode', default_value='sim', choices=['sim','sensors','hardware']),
+        DeclareLaunchArgument('twist_test', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('gui', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('python', default_value='python3'),
         DeclareLaunchArgument('camera', default_value='/dev/video0'),

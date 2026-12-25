@@ -14,7 +14,8 @@ from pavlov_mini_msgs.msg import ContactDetection
 from rclpy.node import Node
 from geometry_msgs.msg import PoseStamped, Twist
 from pavlov_mini_msgs.srv import SetGait
-from sensor_msgs.msg import Imu, JointState, LaserScan
+from paired_twist import PairedTwist
+from sensor_msgs.msg import Joy, Imu, JointState, LaserScan
 
 from bori_modes import velocity
 from ds3218 import Actuators
@@ -57,6 +58,15 @@ class PavlovMiniPybullet(Node):
             pb.loadURDF(str(world_path), [0.0, 0.0, 0.0], useFixedBase=True)
         pb.changeDynamics(self.ground, -1, lateralFriction=1.0, spinningFriction=0.01, rollingFriction=0.01)
         self.sim = PavlovMiniSim(str(self._temp_urdf), [0.0, 0.0, 0.17], [0.0, 0.0, 0.0], self.ground, self.get_logger())
+        self.twist = None
+        if self.declare_parameter('twist_test',False).value:
+            if robot_name != 'bori_sim' or os.getenv('BORI_COURSE') == '1':
+                raise ValueError('Twist test requires the isolated flat simulator')
+            self.twist = PairedTwist()
+            self.joy_seen = False
+            self.hold_stop = False
+            pb.setPhysicsEngineParameter(numSubSteps=self.twist.SUBSTEPS)
+            self.create_subscription(Joy,'/bori_sim/twist_joy',self.sticks,1)
         self.course = None
         if self.drive and os.getenv('BORI_COURSE') == '1':
             pb.configureDebugVisualizer(pb.COV_ENABLE_RENDERING,0)
@@ -112,9 +122,39 @@ class PavlovMiniPybullet(Node):
         self.control_sub = self.create_subscription(JointState, f'/{robot_name}/joints_control', self.on_joint_control, 10)
         self.truth = self.create_publisher(PoseStamped, f'/{robot_name}/ground_truth', 10)
         self.started = False
+        if self.twist:
+            self.requested = self.twist.joints(self.motors)
+            for i,a in zip(self.motors.ids,self.requested):
+                pb.resetJointState(self.sim.robot,i,a)
+            self.started = True
         self.tick = 0
         self.timer = self.create_timer(1/240, self.step)
         self.get_logger().info(f'PyBullet simulation running in {"GUI" if gui else "DIRECT"} mode')
+
+    def sticks(self,msg):
+        if not self.joy_seen:
+            self.twist.stop()
+            self.joy_seen = True
+        age = (self.get_clock().now().nanoseconds - msg.header.stamp.sec*10**9
+               - msg.header.stamp.nanosec)*1e-9
+        if self.hold_stop or not 0 <= age <= self.twist.TIMEOUT or any(msg.buttons):
+            self.twist.stop()
+            return
+        self.twist.sample(msg.axes,time.monotonic())
+
+    def twist_keys(self,down):
+        self.hold_stop = 32 in down
+        if self.hold_stop:
+            self.twist.stop()
+        elif not self.joy_seen:
+            sign = int(ord('z') in down)-int(ord('x') in down)
+            self.twist.sample([sign,0,-sign,0],time.monotonic())
+        label = 'Oppose sticks' if self.joy_seen else 'Z / X paired twist'
+        if not self.twist.ready:
+            label = 'Center sticks' if self.joy_seen else 'Release keys'
+        pb.resetDebugVisualizerCamera(.61,0,-72,[0,0,.12])
+        self.label = pb.addUserDebugText(f'{label}   {np.degrees(self.twist.yaw):+.1f} deg',
+            [0,.2,.17],[.05,.1,.2],1.3,replaceItemUniqueId=self.label)
 
     def intent(self, msg):
         if self.course:
@@ -129,7 +169,9 @@ class PavlovMiniPybullet(Node):
     def trick(self, req, res):
         name = req.gait_filename
         res.result = False
-        if self.course and self.station == 11:
+        if self.twist:
+            res.info = 'Stationary twist only'
+        elif self.course and self.station == 11:
             res.info = 'Balance test only'
         elif name == 'stand':
             if self.action == 'sit' and self.tick-self.start_tick >= SIT_TIME*240:
@@ -229,6 +271,9 @@ class PavlovMiniPybullet(Node):
         yaw = np.degrees(pb.getEulerFromQuaternion(quat)[2])
         events = pb.getKeyboardEvents()
         down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
+        if getattr(self,'twist',None):
+            self.twist_keys(down)
+            return
         self.update_camera(events,down,pos,yaw)
         toggle = 'stand' if self.action == 'sit' else 'sit'
         for k, name in ((ord('t'),toggle),(ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump')):
@@ -290,6 +335,8 @@ class PavlovMiniPybullet(Node):
             self.mode = label
 
     def on_joint_control(self, message):
+        if self.twist:
+            return
         names = self.joint_state.name
         if (len(message.name) != 12 or len(message.position) != 12 or
                 set(message.name) != set(names) or not np.isfinite(message.position).all()):
@@ -316,6 +363,13 @@ class PavlovMiniPybullet(Node):
         if self.motors:
             self.motors.straight = self.tick >= self.turn_until and self.action in ('','sit')
             command = self.requested
+            if self.twist:
+                self.motors.straight = False
+                if self.tick < 240 or (self.motors.imu and max(abs(a) for a in
+                        pb.getEulerFromQuaternion(self.motors.imu[0])[:2]) > .12):
+                    self.twist.stop()
+                self.twist.advance(time.monotonic(),1/240)
+                command = self.twist.joints(self.motors)
             if self.action:
                 elapsed = (self.tick-self.start_tick)/240
                 if self.action != 'sit' and elapsed >= DURATION.get(self.action,SIT_TIME):

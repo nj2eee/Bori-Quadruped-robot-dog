@@ -28,7 +28,7 @@ sudo apt update
 sudo apt install python3-colcon-common-extensions python3-venv python3-dev build-essential \
   python3-pygame python3-opencv python3-numpy python3-scipy python3-serial libeigen3-dev ros-lyrical-eigen3-cmake-module \
   ros-lyrical-urdf ros-lyrical-tf2-eigen ros-lyrical-tf2-geometry-msgs \
-  ros-lyrical-tf2-ros ros-lyrical-ros-base
+  ros-lyrical-tf2-ros ros-lyrical-ros-base ros-lyrical-joy
 python3 -m venv --system-site-packages .venv
 .venv/bin/python -m pip install -r tools/simulation-requirements.txt
 ./tools/bori build
@@ -38,6 +38,22 @@ python3 -m venv --system-site-packages .venv
 If PyBullet is already installed in a compatible virtual environment, skip both venv commands and set `export BORI_PYTHON=/absolute/path/to/venv/bin/python`. Its interpreter must import pybullet, scipy and rclpy. PyBullet may compile from source. The build defaults to one compiler job for small machines. For just the walking packages use `./tools/bori build --packages-up-to bori_bringup`.
 
 **Test** runs protocol checks, a Linux virtual serial link, and headless physics on a separate local ROS domain (83 by default, override with BORI_TEST_DOMAIN). The two bridge error messages during the loopback test are deliberate fault injections. Run `./tools/bori verify` for keyboard tests, motion checks, an IMU disturbance test and ROS trick commands. See [validation](VALIDATION.md).
+
+## Coordinated twist in PyBullet
+
+After building, run `./tools/bori twist` on the Ubuntu desktop. This launches a stationary simulation on ROS domain 92 with the ROS joy package. It has no walking controller or hardware bridge. Center both sticks for the first second. The SDL game controller node sends horizontal left and right axes 0 and 2 to `/bori_sim/twist_joy`, positive left.
+
+| Front (left stick) | Rear (right stick) | Response |
+|---|---|---|
+| Left | Right | Nose left, rear right |
+| Right | Left | Nose right, rear left |
+| Centered or same direction | Any non-opposing input | Return to center |
+
+The weaker deflection after a 12% dead zone sets the magnitude. One filtered yaw target rotates the entire chassis about its center with no commanded translation. All 12 joint targets are calculated together from the same four planted foot references. The yaw command is limited to ±3.8° and its ramp to 10°/s. IMU roll and pitch corrections remain active. Servo lag, compliance and slip can still cause tracking errors.
+
+**Space** or any gamepad button requests a smooth return to neutral. After a button press, invalid input, excessive tilt, vertical stick deflection over 30% or a joystick stream gap over 200 ms, center both sticks before trying again. With no gamepad messages since startup, hold **Z** or **X** for keyboard emulation and release to center. Restart this experiment to restore keyboard emulation after using a gamepad.
+
+To repeat the tests after sourcing ROS and install/setup.bash, run `.venv/bin/python tools/test_twist.py` and `.venv/bin/python tools/check_twist_ros.py` without a gamepad. The first test uses four physics substeps per 240 Hz tick to reduce standing drift. The second sends synthetic joystick messages on isolated ROS domain 93. Neither qualifies physical joint clearances, horn loads, servo heating or stall risk. Twisting is disabled in hardware mode.
 
 ## Terrain course in UTM
 
