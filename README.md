@@ -31,6 +31,50 @@ If PyBullet is already installed in a compatible virtual environment, skip both 
 
 **Test** runs protocol checks, a Linux virtual serial link, and headless physics on a separate local ROS domain (83 by default, override with BORI_TEST_DOMAIN). The two bridge error messages during the loopback test are deliberate fault injections. Run `./tools/bori verify` for keyboard tests, motion checks, an IMU disturbance test and ROS trick commands. See [validation](VALIDATION.md).
 
+## Terrain course in UTM
+
+Run `./tools/bori course` from the Ubuntu desktop. Click the Bullet Physics window. This is a separate simulation on ROS domain 91. The original flat-ground `pilot` remains available.
+
+![PyBullet course overview](docs/course.png)
+
+| Lane | Start | Downhill or reverse start |
+|---|---|---|
+| Teal · 5° ramp | 1 | 6 |
+| Blue · 12° ramp | 2 | 7 |
+| Yellow · six 8 mm steps | 3 | 8 |
+| Orange · six 20 mm steps | 4 | 9 |
+| Violet · 8° cross slope | 5 | 0 |
+
+Release movement keys before switching lanes. Number keys place Bori at the selected checkpoint facing the test direction. **R** retries that checkpoint. Hold **W** to move. Release and press again after the eight-second input limit. **Space** stops motion. Walk first, especially on stairs.
+
+### Camera
+
+- **V** switches between course overview and follow. **C** toggles free camera and follow on the course or in pilot.
+- In free camera hold Control and drag the left mouse button to orbit, middle to pan or right to zoom. Try two-finger scrolling to zoom with a trackpad.
+- Keyboard alternatives in free camera are **U/O** for orbit, **I/K** for tilt, **= / −** for zoom, **F/G** for horizontal pan and **Y/N** for vertical pan.
+
+### Terrain test results
+
+[Measurements](tools/course-results.csv) from 20 fixed-time PyBullet trials in UTM with the DS3218 model. One trial per start and speed. A crossing means 1.90 m of travel from an independent climb or descent start, or 3.90 m on the bank. The test ends if tilt exceeds 35°, centerline deviation exceeds 40 cm or the base drops below 18 cm world height. Time limits are 30 seconds for walking (45 on the longer bank) and 12 seconds for running. There is no steering assistance beyond the existing IMU controller. Each ramp has a 1.20 m horizontal run. Stair tread depth is 20 cm.
+
+| Obstacle | Walk | Run |
+|---|---|---|
+| 5° ramp | Both directions crossed | Both crossed with more drift |
+| 12° ramp | Uphill timed out, downhill crossed | Uphill left line, downhill crossed with 25° peak tilt |
+| 8 mm stairs | Uphill timed out, downhill crossed | Uphill exceeded tilt limit, downhill crossed |
+| 20 mm stairs | Uphill timed out, downhill crossed | Both timed out |
+| 8° bank | Both directions crossed with 25.5–36.7 cm drift | Both exceeded drift limit |
+
+To repeat geometry and checkpoint checks, then walking and running trials, use a built Ubuntu checkout.
+
+```bash
+source /opt/ros/lyrical/setup.bash
+source install/setup.bash
+.venv/bin/python tools/test_course.py
+.venv/bin/python tools/test_course.py --speed .16
+.venv/bin/python tools/test_course.py --speed .66
+```
+
 ## Keyboard driving in UTM
 
 Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the native Bullet Physics window. Hold W/S or Up/Down for forward/reverse, A/D to strafe and Q/E or Left/Right to turn. Release to stop, or press Space. Release the keys before switching windows. A continuous input times out after eight seconds. Release and press again to resume. The camera follows the robot. Use Ctrl+C in the launching terminal to exit.

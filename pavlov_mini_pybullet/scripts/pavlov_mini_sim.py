@@ -26,6 +26,7 @@ class PavlovMiniSim:
     def __init__(self, urdf_path, start_pos, start_euler, ground, logger=None, rgba=(0.2, 0.2, 0.2, 1.0)):
         self.urdf_path = urdf_path
         self.ground = ground
+        self.supports = {ground}
         self.logger = SimpleLog(logger)
         self.robot = pb.loadURDF(urdf_path, start_pos, pb.getQuaternionFromEuler(np.radians(start_euler)))
         self.num_joints = pb.getNumJoints(self.robot)
@@ -83,7 +84,9 @@ class PavlovMiniSim:
     def getFeetContact(self):
         contacts = np.zeros(4, dtype=bool)
         foot_order = ('feet_fl', 'feet_fr', 'feet_bl', 'feet_br')
-        for contact in pb.getContactPoints(bodyA=self.ground, bodyB=self.robot):
+        for contact in pb.getContactPoints(bodyB=self.robot):
+            if contact[1] not in self.supports:
+                continue
             index = contact[4]
             link = pb.getJointInfo(self.robot, index)[12].decode() if index >= 0 else 'base'
             if link in foot_order:

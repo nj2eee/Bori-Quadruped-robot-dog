@@ -18,6 +18,7 @@ from sensor_msgs.msg import Imu, JointState, LaserScan
 
 from bori_modes import velocity
 from ds3218 import Actuators
+from terrain import Course, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
 from skills_sim import targets, DURATION, SIT_TIME
 from std_msgs.msg import String
 from pavlov_mini_sim import PavlovMiniSim
@@ -55,6 +56,17 @@ class PavlovMiniPybullet(Node):
             pb.loadURDF(str(world_path), [0.0, 0.0, 0.0], useFixedBase=True)
         pb.changeDynamics(self.ground, -1, lateralFriction=1.0, spinningFriction=0.01, rollingFriction=0.01)
         self.sim = PavlovMiniSim(str(self._temp_urdf), [0.0, 0.0, 0.17], [0.0, 0.0, 0.0], self.ground, self.get_logger())
+        self.course = None
+        if self.drive and os.getenv('BORI_COURSE') == '1':
+            pb.configureDebugVisualizer(pb.COV_ENABLE_RENDERING,0)
+            self.course = Course()
+            pb.configureDebugVisualizer(pb.COV_ENABLE_RENDERING,1)
+            self.sim.supports.update(self.course.surfaces)
+            self.station = 1
+            pb.changeVisualShape(self.ground,-1,rgbaColor=[.1,.14,.2,1])
+            for i,name in enumerate(NAMES):
+                pb.addUserDebugText(f'{i+1}   {name}    /    {(i+6)%10}',
+                                    [2.05,-i*PITCH,BASE+TOP[i]+.34],COLORS[i],1.25)
         self.motors = None
         self.action = ''
         self.idle_since = 0
@@ -79,9 +91,12 @@ class PavlovMiniPybullet(Node):
             self.driving = False
             self.blocked = False
             self.deadline = 0.
+            self.camera = 'follow'
             self.label = -1
             self.mode = None
             self.keyboard = self.create_timer(.04, self.keys)
+        if self.course:
+            self.reposition(1)
         self.joint_state = JointState()
         self.joint_state.name = self.sim.getRevoluteJointNames()
         self.contact_msg = ContactDetection()
@@ -127,12 +142,69 @@ class PavlovMiniPybullet(Node):
             res.info = name
         return res
 
+    def reposition(self, number):
+        self.station = number
+        self.action = ''
+        self.driving = False
+        self.blocked = True
+        self.mode = None
+        self.vel.publish(Twist())
+        self.idle_since = getattr(self,"tick",0)
+        self.last_contact = [-100]*4
+        self.reset_until = self.idle_since+120
+        body = self.sim.robot
+        pos,q = checkpoint(number)
+        pb.resetBasePositionAndOrientation(body,pos,q)
+        pb.resetBaseVelocity(body,[0,0,0],[0,0,0])
+        for i,a in zip(self.motors.ids,self.rest):
+            pb.resetJointState(body,i,a)
+        self.motors.heading = None
+        self.motors.held = None
+        self.motors.roll = self.motors.pitch = self.motors.steer = 0.
+        self.turn_until = 0
+
+    def update_camera(self,events,down,pos,yaw):
+        for k,flags in events.items():
+            if not flags & pb.KEY_WAS_TRIGGERED:
+                continue
+            if k == ord('c'):
+                self.camera = 'follow' if self.camera == 'free' else 'free'
+            elif self.course and k == ord('v'):
+                self.camera = 'follow' if self.camera == 'map' else 'map'
+            elif self.course and ord('0')<=k<=ord('9'):
+                self.reposition(k-ord('0') or 10)
+                self.camera = 'follow'
+            elif self.course and k == ord('r'):
+                self.reposition(self.station)
+                self.camera = 'follow'
+        if self.camera == 'free':
+            # Leave the native mouse camera alone unless a camera key is held.
+            def pair(a,b):
+                return int(ord(a) in down)-int(ord(b) in down)
+            orbit,tilt,zoom = pair('o','u'),pair('k','i'),pair('-','=')
+            pan,vertical = pair('g','f'),pair('y','n')
+            if any((orbit,tilt,zoom,pan,vertical)):
+                cam = pb.getDebugVisualizerCamera()
+                angle,pitch,distance,target = cam[8:12]
+                side = np.array(cam[6])
+                target = np.array(target)+.022*distance*(
+                    pan*side/np.linalg.norm(side)+vertical*np.array([0,0,1]))
+                pb.resetDebugVisualizerCamera(np.clip(distance*1.05**zoom,.15,20),
+                    angle+orbit*2,np.clip(pitch+tilt*2,-89,5),target.tolist())
+        elif self.camera == 'map':
+            pb.resetDebugVisualizerCamera(5.6,22,-49,CENTER)
+        elif self.course:
+            pb.resetDebugVisualizerCamera(1.18,-67+yaw,-24,
+                [pos[0]+.24*np.cos(np.radians(yaw)),pos[1]+.24*np.sin(np.radians(yaw)),pos[2]-.045])
+        else:
+            pb.resetDebugVisualizerCamera(.57,32+yaw,-19,[pos[0],pos[1],.1])
+
     def keys(self):
         pos, quat = pb.getBasePositionAndOrientation(self.sim.robot)
         yaw = np.degrees(pb.getEulerFromQuaternion(quat)[2])
-        pb.resetDebugVisualizerCamera(.57, 32+yaw, -19, [pos[0],pos[1],.1])
         events = pb.getKeyboardEvents()
         down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
+        self.update_camera(events,down,pos,yaw)
         toggle = 'stand' if self.action == 'sit' else 'sit'
         for k, name in ((ord('t'),toggle),(ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump')):
             if events.get(k,0) & pb.KEY_WAS_TRIGGERED and (not self.action or name == 'stand'):
@@ -166,6 +238,10 @@ class PavlovMiniPybullet(Node):
             self.vel.publish(msg)
         label = 'Release keys' if self.blocked else mode if self.driving else 'Ready'
         label = 'Crawl' if self.action == 'sit' and self.driving else self.action or label
+        if self.course:
+            label = f'{self.station%10}   {NAMES[(self.station-1)%5]}   |   {label}'
+        if self.camera == 'free':
+            label += ' | Free camera'
         if label != self.mode:
             self.label = pb.addUserDebugText(label, [0,0,.115], [.05,.1,.2], 1.4,
                                              parentObjectUniqueId=self.sim.robot,
@@ -205,6 +281,8 @@ class PavlovMiniPybullet(Node):
                     self.idle_since = self.tick
                 elif self.action != 'sit' or elapsed < SIT_TIME:
                     command = targets(self.motors.joints,self.action,elapsed)
+            if self.course and self.tick < self.reset_until:
+                command = self.rest
             self.motors.step(command,self.action in ('','sit','stand'))
             if self.tick%12 == 0:
                 self.status.publish(String(data=self.action or 'idle'))
