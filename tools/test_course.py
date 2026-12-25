@@ -104,6 +104,8 @@ def test(path):
             pb.resetJointState(sim.robot,i,a)
         contacts=set()
         for k in range(360):
+            if k == 7:  # A checkpoint reset between PWM updates must still supply a target.
+                motors.held = None
             motors.step(rest)
             pb.stepSimulation()
             if k>300:

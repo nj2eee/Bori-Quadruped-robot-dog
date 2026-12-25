@@ -159,7 +159,7 @@ class PavlovMiniPybullet(Node):
         for i,a in zip(self.motors.ids,self.rest):
             pb.resetJointState(body,i,a)
         self.motors.heading = None
-        self.motors.held = None
+        self.motors.held = list(self.rest)
         self.motors.roll = self.motors.pitch = self.motors.steer = 0.
         self.turn_until = 0
 

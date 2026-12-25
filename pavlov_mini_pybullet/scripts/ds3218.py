@@ -66,7 +66,7 @@ class Actuators:
         if self.tick%2 == 0:
             self.sample()
         # 50 Hz zero-order hold on a 240 Hz physics clock.
-        if self.tick*50//240 != (self.tick-1)*50//240:
+        if self.held is None or self.tick*50//240 != (self.tick-1)*50//240:
             angles = self.stabilize(targets) if self.balance and stabilize else targets
             if self.held is None:
                 self.held = list(angles)
