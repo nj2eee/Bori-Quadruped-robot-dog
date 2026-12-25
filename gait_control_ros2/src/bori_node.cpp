@@ -1,8 +1,10 @@
-// Conservative open-loop diagonal steps using Pavlov's analytic leg IK.
+// Conservative diagonal steps using Pavlov's analytic leg IK.
 #include <algorithm>
 #include <array>
 #include <std_msgs/msg/string.hpp>
 #include <chrono>
+#include <sensor_msgs/msg/imu.hpp>
+#include <pavlov_mini_msgs/msg/terrain.hpp>
 #include <cmath>
 #include "bori_gait.h"
 #include <rclcpp/rclcpp.hpp>
@@ -32,6 +34,58 @@ int main(int argc, char **argv) {
     Twist request;
     auto last = Clock::now(), previous = last;
     bool low = false;
+    const bool assisted = node->declare_parameter<bool>("vision_balance", false);
+    using Imu = sensor_msgs::msg::Imu;
+    using Terrain = pavlov_mini_msgs::msg::Terrain;
+    rclcpp::Subscription<Imu>::SharedPtr imu;
+    rclcpp::Subscription<Terrain>::SharedPtr terrain;
+    std::array<double,4> desired{}, trim{};
+    double speed_limit = max_x;
+    Clock::time_point imu_until{}, view_until{};
+    auto fresh = [&](const auto& stamp, double seconds) {
+        const double age = (node->now()-rclcpp::Time(stamp)).seconds();
+        return age >= 0 && age <= seconds;
+    };
+    auto available = [&]() {
+        auto now = Clock::now();
+        return !assisted || (now < imu_until && now < view_until);
+    };
+    auto stop = [&]() { walk = false; request = Twist{}; };
+    if (assisted) {
+        imu = node->create_subscription<Imu>(prefix+"imu_data", 1, [&](Imu::ConstSharedPtr m) {
+            const auto& q = m->orientation;
+            const auto& g = m->angular_velocity;
+            imu_until = {};
+            double norm = q.w*q.w+q.x*q.x+q.y*q.y+q.z*q.z;
+            if (!(std::abs(norm-1.) < .02) || !std::isfinite(g.x) || !std::isfinite(g.y)
+                || m->header.frame_id != "base_link" || !fresh(m->header.stamp,.10)
+                || m->orientation_covariance[0] < 0 || m->angular_velocity_covariance[0] < 0
+                || 1-2*(q.x*q.x+q.y*q.y) < .93) {
+                stop();
+                return;
+            }
+            imu_until = Clock::now()+100ms;
+            const double roll = std::atan2(2*(q.w*q.x+q.y*q.z),1-2*(q.x*q.x+q.y*q.y));
+            const double pitch = std::asin(std::clamp(2*(q.w*q.y-q.x*q.z),-1.,1.));
+            // Shorten the high side. X forward, Y left, Z up.
+            for (int i=0; i<4; ++i) {
+                double dz = (i%2 ? -1 : 1)*(.045*roll+.002*g.x)
+                          + (i<2 ? -1 : 1)*(.045*pitch+.002*g.y);
+                desired[i] = std::clamp(dz,-.008,.008);
+            }
+        });
+        terrain = node->create_subscription<Terrain>(prefix+"terrain", 1, [&](Terrain::ConstSharedPtr m) {
+            view_until = {};
+            if (!fresh(m->header.stamp,.20) || !std::isfinite(m->grade_deg)
+                || std::abs(m->grade_deg)>8. || (m->kind!="level" && m->kind!="uphill"
+                && m->kind!="downhill")) {
+                stop();
+                return;
+            }
+            speed_limit = m->kind=="level" ? .04 : .02;
+            view_until = Clock::now()+200ms;
+        });
+    }
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr posture;
     if (sim) {
         posture = node->create_subscription<std_msgs::msg::String>(prefix+"action", 1,
@@ -47,6 +101,11 @@ int main(int argc, char **argv) {
             res->result = name == "stop" || name == "walk";
             res->info = res->result ? name : "Use walk or stop";
             walk = res->result && name == "walk";
+            if (walk && !available()) {
+                stop();
+                res->result = false;
+                res->info = "Need fresh IMU and visible, aligned path";
+            }
             request = Twist{};
         });
     auto sub = node->create_subscription<Twist>(prefix+"vel_cmd", 1,
@@ -64,7 +123,14 @@ int main(int argc, char **argv) {
         if (now-last > 350ms) request = Twist{};
         double dt = std::min(.025, std::chrono::duration<double>(now-previous).count());
         previous = now;
-        if (low) {
+        if (assisted) {
+            if (!available()) stop();
+            if (now >= imu_until) desired.fill(0.);
+            for (int i=0; i<4; ++i)
+                trim[i] += std::clamp(desired[i]-trim[i],-.04*dt,.04*dt);
+            // Camera covers only the forward corridor. Never initiate motion.
+            gait.advance(dt, std::clamp(request.linear.x,0.,speed_limit),0.,0.,.56,false,trim);
+        } else if (low) {
             // Keep the shorter legs within reach even on combined stick inputs.
             gait.advance(dt, std::clamp(request.linear.x, -.12, .18),
                          std::clamp(request.linear.y, -.055, .055),

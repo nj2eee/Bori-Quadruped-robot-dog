@@ -14,6 +14,8 @@
   <exec_depend>pavlov_mini_msgs</exec_depend>
   <exec_depend>gait_control_ros2</exec_depend>
   <exec_depend>pavlov_mini_pybullet</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-serial</exec_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

@@ -16,9 +16,19 @@ def start(context):
     urdf = PathJoinSubstitution([FindPackageShare('pavlov_mini_description'),
                                  'urdf', 'pavlov_mini.urdf'])
     nodes = []
+    camera_config = arg('camera_calibration')
+    assisted = bool(camera_config)
+    if assisted:
+        if mode == 'sim':
+            raise ValueError("Physical camera requires sensors or hardware mode")
+        nodes.append(Node(package='bori_bringup', executable='hp_terrain.py',
+                          namespace=namespace, output='screen',
+                          parameters=[{'camera': ParameterValue(arg('camera'),value_type=str),
+                                       'camera_calibration': ParameterValue(camera_config,value_type=str)}]))
     if mode != 'sensors':
         nodes.append(Node(package='gait_control_ros2', executable='bori_controller',
-                          parameters=[{'robot_name': namespace, 'urdf_path': urdf}],
+                          parameters=[{'robot_name': namespace, 'urdf_path': urdf,
+                                       'vision_balance': assisted}],
                           output='screen'))
     if mode == 'sim':
         nodes.append(Node(package='pavlov_mini_pybullet', executable='pavlov_mini_pybullet_node.py',
@@ -39,6 +49,8 @@ def generate_launch_description():
         DeclareLaunchArgument('mode', default_value='sim', choices=['sim','sensors','hardware']),
         DeclareLaunchArgument('gui', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('python', default_value='python3'),
+        DeclareLaunchArgument('camera', default_value='/dev/video0'),
+        DeclareLaunchArgument('camera_calibration', default_value=''),
         DeclareLaunchArgument('port', default_value='/dev/ttyACM0'),
         DeclareLaunchArgument('calibration', default_value=''),
         OpaqueFunction(function=start)])

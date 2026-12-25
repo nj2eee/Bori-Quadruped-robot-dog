@@ -2,6 +2,10 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## HP Webcam 1300 and BNO085 on the Pi
+
+[Calibration, operating limits and test results](docs/hp-imu.md) cover the optional ROS 2 controller. It estimates slope on a straight test lane with visible parallel borders, flags repeated step edges, and trims leg extension from BNO085 roll, pitch and angular velocity. Stair candidates stop walking. Physical validation is pending. The earlier PyBullet course uses privileged terrain data and cannot predict this controller’s hardware performance.
+
 ## DS3218 PRO and simulated IMU balance
 
 The Bori simulator now runs on an open plane with 12 modeled DS3218 PRO actuators. The measured speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. See [validation and limitations](VALIDATION.md). The firmware and hardware movement limits are unchanged.
@@ -18,7 +22,7 @@ cd bori
 source /opt/ros/lyrical/setup.bash
 sudo apt update
 sudo apt install python3-colcon-common-extensions python3-venv python3-dev build-essential \
-  python3-pygame python3-numpy python3-scipy python3-serial libeigen3-dev ros-lyrical-eigen3-cmake-module \
+  python3-pygame python3-opencv python3-numpy python3-scipy python3-serial libeigen3-dev ros-lyrical-eigen3-cmake-module \
   ros-lyrical-urdf ros-lyrical-tf2-eigen ros-lyrical-tf2-geometry-msgs \
   ros-lyrical-tf2-ros ros-lyrical-ros-base
 python3 -m venv --system-site-packages .venv
@@ -168,7 +172,7 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## How the launch works
 
 - `bori_bringup/launch/bori.launch.py` selects exactly one of sim, sensors or hardware. The first uses /bori_sim, the last two use /bori.
-- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.23 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.66 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware still uses the original tilt interlock and open-loop gait.
+- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.23 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.66 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock. Supplying camera_calibration enables the experimental IMU and camera controller. Without it the original open-loop gait remains active.
 - `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU and contact only.
 - [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, DS3218 Pro 180° PWM and four Hall sensors. The ST3215-HS serial bus servo requires a different driver.
 - The earlier controller remains available through `ros2 launch gait_control_ros2 gait_control.launch.py` in the pavlov_mini namespace. Its gait files, sequence services and calibration scripts belong to that separate experimental path. Do not run its calibration tool or a second joint publisher against the Bori bridge. Gazebo is a passive model demo. Navigation, camera, face, and LiDAR are outside the walking test.

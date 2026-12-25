@@ -29,7 +29,8 @@ public:
         cmd.position.resize(12);
     }
 
-    void advance(double dt, double forward, double lateral, double turn, double fast_period, bool low = false) {
+    void advance(double dt, double forward, double lateral, double turn, double fast_period, bool low = false,
+                 const std::array<double,4>& trim = {}) {
         double alpha = std::min(1., dt/.09);
         vx += alpha*(forward-vx);
         vy += alpha*(lateral-vy);
@@ -48,6 +49,7 @@ public:
             double x = step*(vx-yaw*side*.094);
             double y = side*.040 + step*(vy+yaw*(i<2 ? .092 : -.092));
             double z = (low ? -.10 : -.15) + (low ? .009 : .014)*lift*std::pow(std::sin(PI*swing),2);
+            z += trim[i];
             Eigen::Vector3f angles;
             if (!ik.IK_leg_fromRef(legs[i], Eigen::Vector3f(x,y,z), &angles))
                 throw std::runtime_error("Unreachable foot");
