@@ -19,7 +19,7 @@ source install/setup.bash
 case "$1" in
     sensors|hardware)
         exec ros2 launch bori_bringup bori.launch.py mode:="$1" "${@:2}" ;;
-    sim|test|drive|pilot)
+    sim|test|drive|pilot|verify)
         if [[ ! -x "$py" ]]; then py=python3; fi
         "$py" -c 'import pybullet, scipy, rclpy, numpy'
         if [[ "$1" = pilot ]]; then
@@ -34,8 +34,13 @@ case "$1" in
             exec ros2 launch bori_bringup bori.launch.py mode:=sim python:="$py" "${@:2}"
         fi
         export ROS_DOMAIN_ID="${BORI_TEST_DOMAIN:-83}"
+        if [[ "$1" = verify ]]; then
+            "$py" tools/test_speed_modes.py
+            "$py" tools/test_actions.py
+            exec python3 tools/run_sim_test.py "$py" tricks
+        fi
         python3 -m unittest discover -s bori_bringup/test
         python3 bori_bringup/test/serial_loopback.py
         exec python3 tools/run_sim_test.py "$py" ;;
-    *) echo "Usage: $0 build|test|sim|drive|pilot|sensors|hardware" >&2; exit 2 ;;
+    *) echo "Usage: $0 build|test|verify|sim|drive|pilot|sensors|hardware" >&2; exit 2 ;;
 esac

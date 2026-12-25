@@ -2,17 +2,23 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## DS3218 PRO and simulated IMU balance
+
+The Bori simulator now runs on an open plane with 12 modeled DS3218 PRO actuators. The measured speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. See [validation and limitations](VALIDATION.md). The firmware and hardware movement limits are unchanged.
+
+![Bori performing a handshake, seated beg and small hop in PyBullet](docs/bori-actions.gif)
+
 ## Ubuntu 26.04 quick start
 
 Start with ROS 2 Lyrical and colcon installed, in a fresh Bash session without another Pavlov workspace sourced. Clone once into a new directory.
 
 ```bash
-git clone -b bori-speed-modes https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
+git clone -b bori-ds3218-imu https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
 cd bori
 source /opt/ros/lyrical/setup.bash
 sudo apt update
 sudo apt install python3-colcon-common-extensions python3-venv python3-dev build-essential \
-  python3-numpy python3-scipy python3-serial libeigen3-dev ros-lyrical-eigen3-cmake-module \
+  python3-pygame python3-numpy python3-scipy python3-serial libeigen3-dev ros-lyrical-eigen3-cmake-module \
   ros-lyrical-urdf ros-lyrical-tf2-eigen ros-lyrical-tf2-geometry-msgs \
   ros-lyrical-tf2-ros ros-lyrical-ros-base
 python3 -m venv --system-site-packages .venv
@@ -23,7 +29,7 @@ python3 -m venv --system-site-packages .venv
 
 If PyBullet is already installed in a compatible virtual environment, skip both venv commands and set `export BORI_PYTHON=/absolute/path/to/venv/bin/python`. Its interpreter must import pybullet, scipy and rclpy. PyBullet may compile from source. The build defaults to one compiler job for small machines. For just the walking packages use `./tools/bori build --packages-up-to bori_bringup`.
 
-**Test** runs protocol checks, a Linux virtual serial link, and headless physics on a separate local ROS domain (83 by default, override with BORI_TEST_DOMAIN). The two bridge error messages during the loopback test are deliberate fault injections. See [validation](VALIDATION.md).
+**Test** runs protocol checks, a Linux virtual serial link, and headless physics on a separate local ROS domain (83 by default, override with BORI_TEST_DOMAIN). The two bridge error messages during the loopback test are deliberate fault injections. Run `./tools/bori verify` for keyboard tests, motion checks, an IMU disturbance test and ROS trick commands. See [validation](VALIDATION.md).
 
 ## Keyboard driving in UTM
 
@@ -31,11 +37,25 @@ Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the nativ
 
 | Forward keys | Mode | Approximate simulated speed |
 |---|---|---|
-| Ctrl + W | Slow | 3.3 cm/s |
-| W | Walk | 7.7 cm/s |
-| Shift + W | Run | 28.0 cm/s |
+| Ctrl + W | Slow | 4.1 cm/s |
+| W | Walk | 9.7 cm/s |
+| Shift + W | Run | 39.7 cm/s |
 
 Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if both modifiers are down. Turning, strafing or reversing reduces the run command. Run uses a faster diagonal gait. The table shows measured straight-line speeds on level ground in fixed-step trials. See [speed tests](VALIDATION.md#speed-tests) for limits and repeatability.
+
+### Tricks
+
+Stop driving, wait one second on level ground and tap **H** for a front-left handshake, **B** for a seated beg with both front paws raised or **J** for a small jump. The native window and the dashboard both support these keys. Each motion runs to completion and returns to stance. Space stops walking. Wait for the trick to finish before driving again. Overlapping requests and requests without recent four-foot support are rejected.
+
+To command a trick from another terminal while pilot runs, use the following. Replace shake with beg or jump as desired. Use domain 89 for the dashboard or the simulation's own ROS domain for headless launches.
+
+```bash
+source /opt/ros/lyrical/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID=90 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ros2 service call /bori_sim/trick pavlov_mini_msgs/srv/SetGait "{gait_filename: shake}"
+ros2 topic echo /bori_sim/action
+```
 
 For a separate simulation with a speed display, install python3-pygame and run `./tools/bori drive`. This uses the same controls, stops on focus loss and exits with Esc. It uses a separate renderer driven by ROS poses and joints. Run one instance per domain. The native view defaults to domain 90 and the speed display to 89.
 
@@ -64,7 +84,7 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## How the launch works
 
 - `bori_bringup/launch/bori.launch.py` selects exactly one of sim, sensors or hardware. The first uses /bori_sim, the last two use /bori.
-- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.29 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.52 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. This is open-loop stepping. IMU tilt gates hardware operation. Foot contact is telemetry. There is no active balance correction in this controller.
+- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.23 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.66 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware still uses the original tilt interlock and open-loop gait.
 - `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU and contact only.
 - [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, DS3218 Pro 180° PWM and four Hall sensors. The ST3215-HS serial bus servo requires a different driver.
 - The earlier controller remains available through `ros2 launch gait_control_ros2 gait_control.launch.py` in the pavlov_mini namespace. Its gait files, sequence services and calibration scripts belong to that separate experimental path. Do not run its calibration tool or a second joint publisher against the Bori bridge. Gazebo is a passive model demo. Navigation, camera, face, and LiDAR are outside the walking test.

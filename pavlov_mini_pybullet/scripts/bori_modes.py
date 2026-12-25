@@ -1,7 +1,7 @@
 """Simulation keyboard presets. Ctrl takes priority over Shift."""
 from geometry_msgs.msg import Twist
 
-RUN = .52
+RUN = .66
 
 
 def velocity(x, y, turn, slow=False, fast=False):

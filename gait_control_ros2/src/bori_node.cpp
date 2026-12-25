@@ -20,7 +20,7 @@ int main(int argc, char **argv) {
     auto node = std::make_shared<rclcpp::Node>("bori_controller");
     auto prefix = "/" + node->declare_parameter<std::string>("robot_name", "bori_sim") + "/";
     const bool sim = prefix == "/bori_sim/";
-    const double max_x = sim ? .52 : .06;
+    const double max_x = sim ? .66 : .06;
     const double max_y = sim ? .09 : .03;
     const double max_turn = sim ? .80 : .25;
     auto path = node->declare_parameter<std::string>("urdf_path", "");
@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
         if (now-last > 350ms) request = Twist{};
         double dt = std::min(.025, std::chrono::duration<double>(now-previous).count());
         previous = now;
-        gait.advance(dt, request.linear.x, request.linear.y, request.angular.z, .29);
+        gait.advance(dt, request.linear.x, request.linear.y, request.angular.z, .23);
         cmd.header.stamp = node->now();
         pub->publish(cmd);
     });

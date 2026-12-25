@@ -11,7 +11,10 @@ try:
     time.sleep(3)
     if launch.poll() is not None:
         raise RuntimeError('Simulator launch exited early')
-    subprocess.run(['ros2', 'run', 'bori_bringup', 'check_walk.py'], timeout=40, check=True)
+    if sys.argv[2:] == ['tricks']:
+        subprocess.run([sys.executable, 'tools/check_tricks.py'], timeout=70, check=True)
+    else:
+        subprocess.run(['ros2', 'run', 'bori_bringup', 'check_walk.py'], timeout=40, check=True)
 finally:
     if launch.poll() is None:
         launch.send_signal(signal.SIGINT)

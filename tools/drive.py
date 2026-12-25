@@ -16,6 +16,7 @@ from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, Twist
 from pavlov_mini_msgs.srv import SetGait
 from sensor_msgs.msg import JointState
+from std_msgs.msg import String
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'pavlov_mini_pybullet/scripts'))
@@ -78,7 +79,7 @@ class Viewer:
         label(18,12,'BORI   /   SIM',self.bold,'#ffad62')
         label(255,12,state,self.bold,'#76ebce')
         label(645,14,f'{speed:5.1f} cm/s')
-        label(15,560,'W/S Move   A/D Strafe   Q/E Turn   Ctrl Slow   Shift Run   Space Stop   Esc Exit')
+        label(15,560,'WASD   Q/E Turn   Ctrl Slow   Shift Run   H Shake   B Beg   J Jump   Space Stop')
         pg.display.flip()
 
 
@@ -91,6 +92,10 @@ def drive(node, launch):
         data[key] = (time.monotonic(), value)
     node.create_subscription(PoseStamped,'/bori_sim/ground_truth',lambda m: store('pose',m.pose),1)
     node.create_subscription(JointState,'/bori_sim/joints_state',lambda m: store('joints',m),1)
+    trick = node.create_client(SetGait,'/bori_sim/trick')
+    actions = {pg.K_h:'shake',pg.K_b:'beg',pg.K_j:'jump'}
+    status = ['idle']
+    node.create_subscription(String,'/bori_sim/action',lambda m: status.__setitem__(0,m.data),1)
     keys = set()
     clock = pg.time.Clock()
     last = None
@@ -105,6 +110,8 @@ def drive(node, launch):
                 if event.type == pg.WINDOWFOCUSLOST:
                     keys.clear()
                 elif event.type == pg.KEYDOWN:
+                    if event.key in actions and trick.service_is_ready():
+                        trick.call_async(SetGait.Request(gait_filename=actions[event.key]))
                     if event.key == pg.K_SPACE:
                         keys.clear()
                     keys.add(event.key)
@@ -118,7 +125,7 @@ def drive(node, launch):
                 ready = future.result().result
             now = time.monotonic()
             fresh = len(data)==2 and all(now-t < .3 for t,_ in data.values())
-            if not ready or not fresh or not pg.key.get_focused():
+            if status[0]!='idle' or not ready or not fresh or not pg.key.get_focused():
                 keys.clear()
             mode, msg = control(keys)
             vel.publish(msg)
@@ -134,6 +141,8 @@ def drive(node, launch):
                 if last:
                     speed = 100*math.hypot(p.x-last[1],p.y-last[2])/(now-last[0])
                 last = (now,p.x,p.y)
+            if status[0]!='idle':
+                state = status[0].title()
             view.draw(pose,data.get('joints',(0,None))[1],state,speed)
             clock.tick(25)
     finally:

@@ -17,6 +17,9 @@ from pavlov_mini_msgs.srv import SetGait
 from sensor_msgs.msg import Imu, JointState, LaserScan
 
 from bori_modes import velocity
+from ds3218 import Actuators
+from skills_sim import targets, DURATION
+from std_msgs.msg import String
 from pavlov_mini_sim import PavlovMiniSim
 
 
@@ -48,10 +51,24 @@ class PavlovMiniPybullet(Node):
         pb.setGravity(0.0, 0.0, -9.8)
         self.ground = pb.loadURDF('plane.urdf', [0.0, 0.0, 0.0])
         world_path = pathlib.Path(get_package_share_directory('pavlov_mini_pybullet')) / 'worlds' / 'room.urdf'
-        if world_path.exists():
+        if world_path.exists() and self.declare_parameter('room',robot_name != 'bori_sim').value:
             pb.loadURDF(str(world_path), [0.0, 0.0, 0.0], useFixedBase=True)
         pb.changeDynamics(self.ground, -1, lateralFriction=1.0, spinningFriction=0.01, rollingFriction=0.01)
         self.sim = PavlovMiniSim(str(self._temp_urdf), [0.0, 0.0, 0.17], [0.0, 0.0, 0.0], self.ground, self.get_logger())
+        self.motors = None
+        self.action = ''
+        self.idle_since = 0
+        self.last_contact = [-100]*4
+        if robot_name == 'bori_sim':
+            self.motors = Actuators(self.sim,
+                self.declare_parameter('servo_voltage',6.).value,
+                self.declare_parameter('mass_kg',2.5).value,
+                self.declare_parameter('balance',True).value)
+            self.create_service(SetGait,'/bori_sim/trick',self.trick)
+            self.status = self.create_publisher(String,'/bori_sim/action',1)
+            self.create_subscription(Twist,'/bori_sim/vel_cmd',self.intent,1)
+            self.turn_until = 0
+            self.rest = targets(self.motors.joints,'shake',0.)
         if self.drive:
             pb.configureDebugVisualizer(pb.COV_ENABLE_GUI, 0)
             pb.configureDebugVisualizer(pb.COV_ENABLE_KEYBOARD_SHORTCUTS, 0)
@@ -79,12 +96,40 @@ class PavlovMiniPybullet(Node):
         self.timer = self.create_timer(1/240, self.step)
         self.get_logger().info(f'PyBullet simulation running in {"GUI" if gui else "DIRECT"} mode')
 
+    def intent(self, msg):
+        if msg.angular.z or msg.linear.y or msg.linear.x < 0:
+            self.turn_until = self.tick+96
+        if msg.linear.x or msg.linear.y or msg.angular.z:
+            self.idle_since = self.tick
+
+    def trick(self, req, res):
+        name = req.gait_filename
+        res.result = False
+        if name not in DURATION:
+            res.info = 'Use shake, beg or jump'
+        elif self.action or not self.started or self.tick-self.idle_since < 144:
+            res.info = 'Wait for a steady stance'
+        elif self.tick-min(self.last_contact) > 24 or max(abs(v) for v in
+                pb.getEulerFromQuaternion(pb.getBasePositionAndOrientation(self.sim.robot)[1])[:2]) > .12:
+            res.info = 'Need level four-foot support'
+        else:
+            self.action = name
+            self.start_tick = self.tick + (-self.tick)%24
+            res.result = True
+            res.info = name
+        return res
+
     def keys(self):
         pos, quat = pb.getBasePositionAndOrientation(self.sim.robot)
         yaw = np.degrees(pb.getEulerFromQuaternion(quat)[2])
         pb.resetDebugVisualizerCamera(.57, 32+yaw, -19, [pos[0],pos[1],.1])
         events = pb.getKeyboardEvents()
         down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
+        for k, name in ((ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump')):
+            if events.get(k,0) & pb.KEY_WAS_TRIGGERED and not self.action:
+                result = self.trick(SetGait.Request(gait_filename=name),SetGait.Response())
+                if not result.result:
+                    self.get_logger().warning(result.info)
         down.update(k+32 for k in tuple(down) if 65 <= k <= 90)
         def axis(a, b):
             return int(bool(down.intersection(a))) - int(bool(down.intersection(b)))
@@ -92,7 +137,7 @@ class PavlovMiniPybullet(Node):
         y = axis([ord('a')],[ord('d')])
         z = axis([ord('q'),pb.B3G_LEFT_ARROW],[ord('e'),pb.B3G_RIGHT_ARROW])
         mode, target = velocity(x, y, z, pb.B3G_CONTROL in down, pb.B3G_SHIFT in down)
-        moving = bool(x or y or z)
+        moving = bool(x or y or z) and not self.action
         now = time.monotonic()
         if not moving:
             self.blocked = False
@@ -111,6 +156,7 @@ class PavlovMiniPybullet(Node):
                 msg = target
             self.vel.publish(msg)
         label = 'Release keys' if self.blocked else mode if self.driving else 'Ready'
+        label = self.action or label
         if label != self.mode:
             self.label = pb.addUserDebugText(label, [0,0,.115], [.05,.1,.2], 1.4,
                                              parentObjectUniqueId=self.sim.robot,
@@ -130,11 +176,29 @@ class PavlovMiniPybullet(Node):
             for idx, angle in zip(self.sim.index_revolute_joints, angles):
                 pb.resetJointState(self.sim.robot, idx, angle)
             self.started = True
-        self.sim.setJointPosition(angles)
+        if self.motors:
+            self.requested = angles
+            if max(abs(a-b) for a,b in zip(angles,self.rest)) > .04:
+                self.idle_since = self.tick
+        else:
+            self.sim.setJointPosition(angles)
 
     def step(self):
         if not self.started:
             return
+        if self.motors:
+            self.motors.straight = self.tick >= self.turn_until and not self.action
+            command = self.requested
+            if self.action:
+                elapsed = (self.tick-self.start_tick)/240
+                if elapsed >= DURATION[self.action]:
+                    self.action = ''
+                    self.idle_since = self.tick
+                else:
+                    command = targets(self.motors.joints,self.action,elapsed)
+            self.motors.step(command,not self.action)
+            if self.tick%12 == 0:
+                self.status.publish(String(data=self.action or 'idle'))
         pb.stepSimulation()
         self.tick += 1
         if self.tick % 2:
@@ -148,19 +212,27 @@ class PavlovMiniPybullet(Node):
         self.joint_pub.publish(self.joint_state)
         self.contact_msg.header.stamp = now
         self.contact_msg.feet_stance = [bool(value) for value in self.sim.getFeetContact()]
+        for i,touching in enumerate(self.contact_msg.feet_stance):
+            if touching:
+                self.last_contact[i] = self.tick
         self.contact_pub.publish(self.contact_msg)
         position, _, orientation, angular_velocity, acceleration, _ = self.sim.getRobotState()
         imu = Imu()
         imu.header.stamp = now
         imu.header.frame_id = 'base_link'
         imu.orientation.x, imu.orientation.y, imu.orientation.z, imu.orientation.w = orientation
+        if self.motors:
+            # Publish the same fused orientation and body rates used by the inner loop.
+            orientation_imu, angular_velocity = self.motors.imu
+            imu.orientation.x, imu.orientation.y, imu.orientation.z, imu.orientation.w = orientation_imu
         imu.angular_velocity.x, imu.angular_velocity.y, imu.angular_velocity.z = angular_velocity
         imu.linear_acceleration.x, imu.linear_acceleration.y, imu.linear_acceleration.z = acceleration
         self.imu_pub.publish(imu)
         pose = PoseStamped()
         pose.header.stamp, pose.header.frame_id = now, 'world'
         pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = position
-        pose.pose.orientation = imu.orientation
+        o = pose.pose.orientation
+        o.x, o.y, o.z, o.w = orientation
         self.truth.publish(pose)
         if self.tick % 24:
             return

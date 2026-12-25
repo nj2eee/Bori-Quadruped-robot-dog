@@ -12,6 +12,7 @@ import pybullet_data
 from ament_index_python.packages import get_package_share_directory, get_package_prefix
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'pavlov_mini_pybullet/scripts'))
+from ds3218 import Actuators
 from pavlov_mini_sim import PavlovMiniSim
 
 
@@ -34,14 +35,14 @@ def trial(path, speed, period, phase, seconds):
     targets = np.loadtxt(lines[1:])[:,order]
     for i,a in zip(sim.index_revolute_joints,targets[0]):
         pb.resetJointState(sim.robot,i,a)
+    motors = Actuators(sim)
     steps = 240*seconds
     positions = []
     min_z, tilt, heading = 1.,0.,0.
     changes = np.zeros(4,int)
     prev = np.zeros(4,bool)
     for tick in range(steps+720):
-        if tick == 0 or tick*100//240 != (tick-1)*100//240:
-            sim.setJointPosition(targets[tick*100//240])
+        motors.step(targets[tick*100//240])
         pb.stepSimulation()
         pos,q = pb.getBasePositionAndOrientation(sim.robot)
         positions.append(pos)

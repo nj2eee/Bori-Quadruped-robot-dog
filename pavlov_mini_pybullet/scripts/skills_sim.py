@@ -1,0 +1,54 @@
+"""Timed joint-space tricks for the PyBullet robot only."""
+import math
+
+
+def blend(t, start, end):
+    u = min(1., max(0., (t-start)/(end-start)))
+    return u*u*(3-2*u)
+
+
+def pose(x, depth, roll=0.):
+    # Equal ~100 mm links in the sagittal plane.
+    knee = -2*math.acos(math.hypot(x,depth)/.2)
+    hip = -math.atan2(x,depth)-knee/2
+    return roll, hip, knee
+
+
+def mix(a,b,u):
+    return tuple(x+(y-x)*u for x,y in zip(a,b))
+
+
+DURATION = {'shake': 4., 'beg': 5., 'jump': 2.}
+
+
+def targets(joints, name, t):
+    neutral = pose(0,.15)
+    out = [0.]*12
+    for leg,ids in joints.items():
+        if name == 'shake':
+            shift = blend(t,.2,.85)-blend(t,3.1,3.8)
+            paw = blend(t,.9,1.4)-blend(t,2.65,3.1)
+            angles = mix(neutral,pose(.033,.145,.16),shift)
+            if leg == 'fl':
+                angles = mix(angles,pose(.088,.063+.018*math.cos(10*t),.12),paw)
+        elif name == 'beg':
+            sit = blend(t,.2,1.2)
+            paws = blend(t,1.25,1.85)
+            if leg[0]=='f':
+                angles = mix(neutral,pose(.012,.188),sit)
+                angles = mix(angles,pose(.078,.067+.012*math.cos(9*t)),paws)
+                if t >= 3.:
+                    angles = mix(pose(.078,.067),neutral,blend(t,3.4,4.3))
+            else:
+                angles = mix(neutral,(0.,0.,-1.02),sit)
+                angles = mix(angles,(0.,0.,-2.28),blend(t,3.,3.5))
+                angles = mix(angles,neutral,blend(t,3.8,4.8))
+        elif name == 'jump':
+            depth = (.15-.047*blend(t,.18,.66)+.067*blend(t,.7,.86)
+                     -.035*blend(t,.93,1.005)+.015*blend(t,1.15,1.65))
+            angles = pose(0,depth)
+        else:
+            raise ValueError(name)
+        for i,angle in zip(ids,angles):
+            out[i] = angle
+    return out
