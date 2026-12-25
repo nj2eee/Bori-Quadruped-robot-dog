@@ -106,6 +106,9 @@ class PavlovMiniPybullet(Node):
             self.notice_until = 0.
             self.label = -1
             self.mode = None
+            if self.twist:
+                pb.configureDebugVisualizer(pb.COV_ENABLE_SHADOWS,0)
+                pb.resetDebugVisualizerCamera(.54,0,-78,[0,0,.12])
             self.keyboard = self.create_timer(.04, self.keys)
         if self.course:
             self.board = TiltBoard()
@@ -152,9 +155,13 @@ class PavlovMiniPybullet(Node):
         label = 'Oppose sticks' if self.joy_seen else 'Z / X paired twist'
         if not self.twist.ready:
             label = 'Center sticks' if self.joy_seen else 'Release keys'
-        pb.resetDebugVisualizerCamera(.61,0,-72,[0,0,.12])
-        self.label = pb.addUserDebugText(f'{label}   {np.degrees(self.twist.yaw):+.1f} deg',
-            [0,.2,.17],[.05,.1,.2],1.3,replaceItemUniqueId=self.label)
+        elif self.twist.target:
+            label = 'Twist left' if self.twist.target > 0 else 'Twist right'
+        # Replacing text synchronizes with the GUI thread. Do it only on changes.
+        if label != self.mode:
+            self.label = pb.addUserDebugText(label,[-.09,.16,.17],[.05,.1,.2],1.3,
+                                             replaceItemUniqueId=self.label)
+            self.mode = label
 
     def intent(self, msg):
         if self.course:
