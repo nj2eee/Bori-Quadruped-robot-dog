@@ -84,10 +84,16 @@ class PavlovMiniSim:
     def getFeetContact(self):
         contacts = np.zeros(4, dtype=bool)
         foot_order = ('feet_fl', 'feet_fr', 'feet_bl', 'feet_br')
-        for contact in pb.getContactPoints(bodyB=self.robot):
-            if contact[1] not in self.supports:
+        # Bullet can report the robot on either side of the contact pair.
+        # A bodyB-only filter drops contacts on decks loaded after the robot.
+        for contact in pb.getContactPoints():
+            a, b, link_a, link_b = contact[1:5]
+            if a == self.robot and b in self.supports:
+                index = link_a
+            elif b == self.robot and a in self.supports:
+                index = link_b
+            else:
                 continue
-            index = contact[4]
             link = pb.getJointInfo(self.robot, index)[12].decode() if index >= 0 else 'base'
             if link in foot_order:
                 contacts[foot_order.index(link)] = True

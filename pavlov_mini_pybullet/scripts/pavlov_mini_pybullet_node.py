@@ -92,6 +92,7 @@ class PavlovMiniPybullet(Node):
             self.blocked = False
             self.deadline = 0.
             self.camera = 'follow'
+            self.notice_until = 0.
             self.label = -1
             self.mode = None
             self.keyboard = self.create_timer(.04, self.keys)
@@ -207,9 +208,16 @@ class PavlovMiniPybullet(Node):
         self.update_camera(events,down,pos,yaw)
         toggle = 'stand' if self.action == 'sit' else 'sit'
         for k, name in ((ord('t'),toggle),(ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump')):
-            if events.get(k,0) & pb.KEY_WAS_TRIGGERED and (not self.action or name == 'stand'):
+            if (events.get(k,0) | events.get(k-32,0)) & pb.KEY_WAS_TRIGGERED:
+                self.notice_until = 0.
+                if self.action == 'sit' and name != 'stand':
+                    self.notice = 'Press T to stand first'
+                    self.notice_until = time.monotonic()+2.
+                    continue
                 result = self.trick(SetGait.Request(gait_filename=name),SetGait.Response())
                 if not result.result:
+                    self.notice = result.info
+                    self.notice_until = time.monotonic()+2.
                     self.get_logger().warning(result.info)
         down.update(k+32 for k in tuple(down) if 65 <= k <= 90)
         def axis(a, b):
@@ -242,6 +250,8 @@ class PavlovMiniPybullet(Node):
             label = f'{self.station%10}   {NAMES[(self.station-1)%5]}   |   {label}'
         if self.camera == 'free':
             label += ' | Free camera'
+        if now < self.notice_until:
+            label = self.notice
         if label != self.mode:
             self.label = pb.addUserDebugText(label, [0,0,.115], [.05,.1,.2], 1.4,
                                              parentObjectUniqueId=self.sim.robot,

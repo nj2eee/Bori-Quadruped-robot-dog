@@ -65,6 +65,9 @@ def test(path):
     pb.setGravity(0,0,-9.8)
     ground = pb.loadURDF('plane.urdf')
     pb.changeVisualShape(ground,-1,rgbaColor=[.1,.14,.2,1])
+    # Match the GUI load order for the first checkpoint, then exercise
+    # the opposite order with fresh robots on the remaining checkpoints.
+    first = None if '--speed' in sys.argv else PavlovMiniSim(str(path),[-3,0,.17],[0,0,0],ground)
     course = Course()
     def height(x,lane,y=0):
         y -= lane*PITCH
@@ -93,9 +96,10 @@ def test(path):
         traverse(path,course,ground,float(sys.argv[sys.argv.index('--speed')+1]))
         pb.disconnect()
         return
-    for number in range(1,11):
+    for number in (1,1,2,3,4,5,6,7,8,9,10):
         pos,q=checkpoint(number)
-        sim=PavlovMiniSim(str(path),pos,[0,0,0],ground)
+        sim=first or PavlovMiniSim(str(path),pos,[0,0,0],ground)
+        first=None
         sim.supports.update(course.surfaces)
         pb.resetBasePositionAndOrientation(sim.robot,pos,q)
         motors=Actuators(sim)
@@ -114,7 +118,10 @@ def test(path):
         print(number, p,contacts,flush=True)
         assert len(contacts)==4 and abs(pos[2]-p[2])<.03
         assert max(map(abs,pb.getEulerFromQuaternion(orientation)[:2]))<.25
-        pb.removeBody(sim.robot)
+        if sim.robot < min(course.surfaces):
+            pb.resetBasePositionAndOrientation(sim.robot,[-3,0,.17],[0,0,0,1])
+        else:
+            pb.removeBody(sim.robot)
     pb.disconnect()
 
 

@@ -39,7 +39,7 @@ class Modes(unittest.TestCase):
             self.assertEqual(node.camera,'follow')
 
     def test_native(self):
-        node = SimpleNamespace(camera="follow", course=None,sim=SimpleNamespace(robot=0), action="", driving=False, blocked=False,
+        node = SimpleNamespace(notice_until=0.,camera="follow", course=None,sim=SimpleNamespace(robot=0), action="", driving=False, blocked=False,
                                deadline=0, mode=None, label=-1, gait=Mock(), vel=Mock())
         node.update_camera = lambda *args: PavlovMiniPybullet.update_camera(node,*args)
         with patch('pavlov_mini_pybullet_node.pb') as api:
