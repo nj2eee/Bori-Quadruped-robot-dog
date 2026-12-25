@@ -79,7 +79,7 @@ class Viewer:
         label(18,12,'BORI   /   SIM',self.bold,'#ffad62')
         label(255,12,state,self.bold,'#76ebce')
         label(645,14,f'{speed:5.1f} cm/s')
-        label(15,560,'WASD   Q/E Turn   Ctrl Slow   Shift Run   H Shake   B Beg   J Jump   Space Stop')
+        label(15,560,'WASD  Q/E Turn  Ctrl Slow  Shift Run  T Sit/Stand  H Shake  B Beg  J Jump  Space Stop')
         pg.display.flip()
 
 
@@ -110,7 +110,10 @@ def drive(node, launch):
                 if event.type == pg.WINDOWFOCUSLOST:
                     keys.clear()
                 elif event.type == pg.KEYDOWN:
-                    if event.key in actions and trick.service_is_ready():
+                    if event.key == pg.K_t and trick.service_is_ready():
+                        name = 'stand' if status[0]=='sit' else 'sit'
+                        trick.call_async(SetGait.Request(gait_filename=name))
+                    elif event.key in actions and trick.service_is_ready():
                         trick.call_async(SetGait.Request(gait_filename=actions[event.key]))
                     if event.key == pg.K_SPACE:
                         keys.clear()

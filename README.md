@@ -43,6 +43,12 @@ Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the nativ
 
 Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if both modifiers are down. Turning, strafing or reversing reduces the run command. Run uses a faster diagonal gait. The table shows measured straight-line speeds on level ground in fixed-step trials. See [speed tests](VALIDATION.md#speed-tests) for limits and repeatability.
 
+### Four-legged sit
+
+Stop walking and wait one second. Tap **T** to lower all four legs evenly. Bori stays down with IMU correction active until you tap **T** again to stand. Allow one second for each transition. The ROS trick service accepts `sit` and `stand`. Stand before asking for other tricks.
+
+![Bori lowering onto four paws and standing again](docs/bori-sit.gif)
+
 ### Tricks
 
 Stop driving, wait one second on level ground and tap **H** for a front-left handshake, **B** for a seated beg with both front paws raised or **J** for a small jump. The native window and the dashboard both support these keys. Each motion runs to completion and returns to stance. Space stops walking. Wait for the trick to finish before driving again. Overlapping requests and requests without recent four-foot support are rejected.

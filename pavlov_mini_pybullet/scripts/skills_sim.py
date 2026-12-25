@@ -21,11 +21,18 @@ def mix(a,b,u):
 DURATION = {'shake': 4., 'beg': 5., 'jump': 2.}
 
 
+SIT_TIME = 1.0
+
+
 def targets(joints, name, t):
     neutral = pose(0,.15)
     out = [0.]*12
     for leg,ids in joints.items():
-        if name == 'shake':
+        if name in ('sit','stand'):
+            u = blend(t,0.,SIT_TIME)
+            depth = .15-.05*(u if name == 'sit' else 1-u)
+            angles = pose(0,depth)
+        elif name == 'shake':
             shift = blend(t,.2,.85)-blend(t,3.1,3.8)
             paw = blend(t,.9,1.4)-blend(t,2.65,3.1)
             angles = mix(neutral,pose(.033,.145,.16),shift)

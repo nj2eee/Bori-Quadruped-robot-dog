@@ -32,6 +32,21 @@ def main():
         assert service.wait_for_service(timeout_sec=15)
         spin(2)
         assert not request('invalid').result
+        assert not request('stand').result
+        assert request('sit').result
+        assert not request('jump').result
+        spin(2)
+        poses.clear()
+        feet.clear()
+        spin(4)
+        assert states[-1]=='sit' and len(poses)>100 and len(feet)>100
+        print('sit height',min(p.position.z for p in poses),max(p.position.z for p in poses),
+              'paw contact fractions',[sum(f[i] for f in feet)/len(feet) for i in range(4)],flush=True)
+        assert all(.095<p.position.z<.12 and p.orientation.x**2+p.orientation.y**2<.001 for p in poses)
+        assert all(any(f[i] for f in feet[j:j+12]) for i in range(4) for j in range(0,len(feet)-11,12))
+        assert request('stand').result
+        spin(2.5)
+        assert states[-1]=='idle' and poses[-1].position.z>.145
         for name in ('shake','beg','jump'):
             states.clear()
             poses.clear()

@@ -18,7 +18,7 @@ from sensor_msgs.msg import Imu, JointState, LaserScan
 
 from bori_modes import velocity
 from ds3218 import Actuators
-from skills_sim import targets, DURATION
+from skills_sim import targets, DURATION, SIT_TIME
 from std_msgs.msg import String
 from pavlov_mini_sim import PavlovMiniSim
 
@@ -105,8 +105,16 @@ class PavlovMiniPybullet(Node):
     def trick(self, req, res):
         name = req.gait_filename
         res.result = False
-        if name not in DURATION:
-            res.info = 'Use shake, beg or jump'
+        if name == 'stand':
+            if self.action == 'sit' and self.tick-self.start_tick >= SIT_TIME*240:
+                self.action = 'stand'
+                self.start_tick = self.tick
+                res.result = True
+                res.info = 'stand'
+            else:
+                res.info = 'Wait until seated'
+        elif name not in DURATION and name != 'sit':
+            res.info = 'Use sit, stand, shake, beg or jump'
         elif self.action or not self.started or self.tick-self.idle_since < 144:
             res.info = 'Wait for a steady stance'
         elif self.tick-min(self.last_contact) > 24 or max(abs(v) for v in
@@ -125,8 +133,9 @@ class PavlovMiniPybullet(Node):
         pb.resetDebugVisualizerCamera(.57, 32+yaw, -19, [pos[0],pos[1],.1])
         events = pb.getKeyboardEvents()
         down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
-        for k, name in ((ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump')):
-            if events.get(k,0) & pb.KEY_WAS_TRIGGERED and not self.action:
+        toggle = 'stand' if self.action == 'sit' else 'sit'
+        for k, name in ((ord('t'),toggle),(ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump')):
+            if events.get(k,0) & pb.KEY_WAS_TRIGGERED and (not self.action or name == 'stand'):
                 result = self.trick(SetGait.Request(gait_filename=name),SetGait.Response())
                 if not result.result:
                     self.get_logger().warning(result.info)
@@ -191,12 +200,12 @@ class PavlovMiniPybullet(Node):
             command = self.requested
             if self.action:
                 elapsed = (self.tick-self.start_tick)/240
-                if elapsed >= DURATION[self.action]:
+                if self.action != 'sit' and elapsed >= DURATION.get(self.action,SIT_TIME):
                     self.action = ''
                     self.idle_since = self.tick
                 else:
                     command = targets(self.motors.joints,self.action,elapsed)
-            self.motors.step(command,not self.action)
+            self.motors.step(command,self.action in ('','sit','stand'))
             if self.tick%12 == 0:
                 self.status.publish(String(data=self.action or 'idle'))
         pb.stepSimulation()
