@@ -111,3 +111,28 @@ class Course:
             x,y = segments[int(i)]
             size = (.026,.164,.002) if y==0 else (.16,.026,.002)
             self.paint(-.343+x*.16,y*.08,.002,size,self.color)
+
+
+class TiltBoard:
+    """A movable support for repeatable stationary balance tests."""
+    center = (0.,1.65,.32)
+    duration = 14.
+
+    def __init__(self):
+        half = [.68,.56,.025]
+        shape = pb.createCollisionShape(pb.GEOM_BOX,halfExtents=half)
+        visual = pb.createVisualShape(pb.GEOM_BOX,halfExtents=half,rgbaColor=[.86,.58,.28,1])
+        self.body = pb.createMultiBody(0,shape,visual,self.center)
+        pb.changeDynamics(self.body,-1,lateralFriction=1.,spinningFriction=.01,rollingFriction=.01)
+        self.move(0)
+
+    def move(self,t):
+        # Smooth rise, hold and release. Pitch first and then roll.
+        def wave(t):
+            f = min(1.,max(0.,min(t,5.-t)/2.))
+            return (1-math.cos(math.pi*f))*.5
+        r,p = math.radians(12)*wave(t-7.),math.radians(15)*wave(t-1.)
+        q = pb.getQuaternionFromEuler((r,p,0))
+        origin = pb.multiplyTransforms(self.center,q,[0,0,-.025],[0,0,0,1])[0]
+        pb.resetBasePositionAndOrientation(self.body,origin,q)
+        return r,p

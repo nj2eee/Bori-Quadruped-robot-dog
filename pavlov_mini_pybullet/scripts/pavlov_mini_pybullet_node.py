@@ -18,7 +18,8 @@ from sensor_msgs.msg import Imu, JointState, LaserScan
 
 from bori_modes import velocity
 from ds3218 import Actuators
-from terrain import Course, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
+from terrain_gait import TerrainGait
+from terrain import TiltBoard, Course, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
 from skills_sim import targets, DURATION, SIT_TIME
 from std_msgs.msg import String
 from pavlov_mini_sim import PavlovMiniSim
@@ -97,6 +98,9 @@ class PavlovMiniPybullet(Node):
             self.mode = None
             self.keyboard = self.create_timer(.04, self.keys)
         if self.course:
+            self.board = TiltBoard()
+            self.sim.supports.add(self.board.body)
+            self.adaptive = TerrainGait(self.motors)
             self.reposition(1)
         self.joint_state = JointState()
         self.joint_state.name = self.sim.getRevoluteJointNames()
@@ -113,6 +117,10 @@ class PavlovMiniPybullet(Node):
         self.get_logger().info(f'PyBullet simulation running in {"GUI" if gui else "DIRECT"} mode')
 
     def intent(self, msg):
+        if self.course:
+            cmd = (msg.linear.x, msg.linear.y, msg.angular.z)
+            self.motion = cmd if np.isfinite(cmd).all() else (0.,0.,0.)
+            self.motion_until = time.monotonic()+.35
         if msg.angular.z or msg.linear.y or msg.linear.x < 0:
             self.turn_until = self.tick+96
         if msg.linear.x or msg.linear.y or msg.angular.z:
@@ -121,7 +129,9 @@ class PavlovMiniPybullet(Node):
     def trick(self, req, res):
         name = req.gait_filename
         res.result = False
-        if name == 'stand':
+        if self.course and self.station == 11:
+            res.info = 'Balance test only'
+        elif name == 'stand':
             if self.action == 'sit' and self.tick-self.start_tick >= SIT_TIME*240:
                 self.action = 'stand'
                 self.start_tick = self.tick
@@ -154,13 +164,22 @@ class PavlovMiniPybullet(Node):
         self.last_contact = [-100]*4
         self.reset_until = self.idle_since+120
         body = self.sim.robot
-        pos,q = checkpoint(number)
+        self.board.move(0.)
+        self.adaptive.reset()
+        self.motors.tick = 0
+        self.motion = (0.,0.,0.)
+        self.motion_until = self.walk_until = 0.
+        if number == 11:
+            x,y,z = self.board.center
+            pos,q = (x,y,z+.17),(0,0,0,1)
+        else:
+            pos,q = checkpoint(number)
         pb.resetBasePositionAndOrientation(body,pos,q)
         pb.resetBaseVelocity(body,[0,0,0],[0,0,0])
         for i,a in zip(self.motors.ids,self.rest):
             pb.resetJointState(body,i,a)
         self.motors.heading = None
-        self.motors.held = list(self.rest)
+        self.motors.held = None
         self.motors.roll = self.motors.pitch = self.motors.steer = 0.
         self.turn_until = 0
 
@@ -174,6 +193,9 @@ class PavlovMiniPybullet(Node):
                 self.camera = 'follow' if self.camera == 'map' else 'map'
             elif self.course and ord('0')<=k<=ord('9'):
                 self.reposition(k-ord('0') or 10)
+                self.camera = 'follow'
+            elif self.course and k in (ord('p'),ord('P')):
+                self.reposition(11)
                 self.camera = 'follow'
             elif self.course and k == ord('r'):
                 self.reposition(self.station)
@@ -194,6 +216,8 @@ class PavlovMiniPybullet(Node):
                     angle+orbit*2,np.clip(pitch+tilt*2,-89,5),target.tolist())
         elif self.camera == 'map':
             pb.resetDebugVisualizerCamera(5.6,22,-49,CENTER)
+        elif self.course and self.station == 11:
+            pb.resetDebugVisualizerCamera(.79,36,-12,pos)
         elif self.course:
             pb.resetDebugVisualizerCamera(1.18,-67+yaw,-24,
                 [pos[0]+.24*np.cos(np.radians(yaw)),pos[1]+.24*np.sin(np.radians(yaw)),pos[2]-.045])
@@ -227,6 +251,8 @@ class PavlovMiniPybullet(Node):
         z = axis([ord('q'),pb.B3G_LEFT_ARROW],[ord('e'),pb.B3G_RIGHT_ARROW])
         mode, target = velocity(x, y, z, pb.B3G_CONTROL in down, pb.B3G_SHIFT in down)
         moving = bool(x or y or z) and self.action in ('','sit')
+        if self.course and self.station == 11:
+            moving = False
         now = time.monotonic()
         if not moving:
             self.blocked = False
@@ -236,7 +262,7 @@ class PavlovMiniPybullet(Node):
             self.walk = self.gait.call_async(SetGait.Request(gait_filename='walk'))
             self.driving = True
             # Limit a held key if the OS sends its release to another window.
-            self.deadline = now+8
+            self.deadline = now+(30 if self.course else 8)
         if self.driving or ord(' ') in down:
             msg = Twist()
             if self.blocked or not moving:
@@ -247,7 +273,12 @@ class PavlovMiniPybullet(Node):
         label = 'Release keys' if self.blocked else mode if self.driving else 'Ready'
         label = 'Crawl' if self.action == 'sit' and self.driving else self.action or label
         if self.course:
-            label = f'{self.station%10}   {NAMES[(self.station-1)%5]}   |   {label}'
+            if self.station == 11:
+                label = 'Balance test | P replay'
+            else:
+                if label == 'Run':
+                    label = 'Terrain walk'
+                label = f'{self.station%10}   {NAMES[(self.station-1)%5]}   |   {label}'
         if self.camera == 'free':
             label += ' | Free camera'
         if now < self.notice_until:
@@ -275,6 +306,7 @@ class PavlovMiniPybullet(Node):
             self.requested = angles
             if max(abs(a-b) for a,b in zip(angles,self.rest)) > .04:
                 self.idle_since = self.tick
+                self.walk_until = time.monotonic()+.15
         else:
             self.sim.setJointPosition(angles)
 
@@ -291,8 +323,14 @@ class PavlovMiniPybullet(Node):
                     self.idle_since = self.tick
                 elif self.action != 'sit' or elapsed < SIT_TIME:
                     command = targets(self.motors.joints,self.action,elapsed)
-            if self.course and self.tick < self.reset_until:
-                command = self.rest
+            if self.course and not self.action:
+                now = time.monotonic()
+                if self.station == 11:
+                    self.board.move(self.motors.tick/240)
+                # Require fresh velocity and active joint commands from ROS.
+                enabled = (self.station != 11 and self.tick >= self.reset_until
+                           and now < min(self.motion_until,self.walk_until))
+                command = self.adaptive.step(*(self.motion if enabled else (0.,0.,0.)))
             self.motors.step(command,self.action in ('','sit','stand'))
             if self.tick%12 == 0:
                 self.status.publish(String(data=self.action or 'idle'))

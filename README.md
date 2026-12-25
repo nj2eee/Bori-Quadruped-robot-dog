@@ -45,7 +45,39 @@ Run `./tools/bori course` from the Ubuntu desktop. Click the Bullet Physics wind
 | Orange · six 20 mm steps | 4 | 9 |
 | Violet · 8° cross slope | 5 | 0 |
 
-Release movement keys before switching lanes. Number keys place Bori at the selected checkpoint facing the test direction. **R** retries that checkpoint. Hold **W** to move. Release and press again after the eight-second input limit. **Space** stops motion. Walk first, especially on stairs.
+Release movement keys before switching lanes. Number keys place Bori at the selected checkpoint facing the test direction. **R** retries that checkpoint. Hold **W** to move. Release and press again after 30 seconds on the course. **Space** stops motion. **Ctrl+W** shortens the stride. Course mode caps **Shift+W** at the normal terrain walk. Use **pilot** for flat-ground running.
+
+Press **P** to put Bori on the moving board for 14 simulation seconds. It pitches 15° and rolls 12° in separate cycles. Press **P** again to replay or a number key to resume walking on a lane. Walking and tricks are disabled on the board.
+
+![Moving board and measured body angle in PyBullet](docs/bori-level.gif)
+
+### Terrain gait and leveling
+
+The course uses a 240 ms diagonal gait with 55 mm stride and up to 35 mm paw lift. Each PWM update samples ground height under four planned paw locations. The legs shorten on higher ground and extend on lower ground to target a horizontal torso. IMU feedback corrects residual tilt and heading. The ROS velocity inputs scale stride, so they do not specify measured ground speed. This controller generates joint targets in the simulator only. Real hardware would need foothold sensing or estimation in addition to the BNO085.
+
+UTM PyBullet DIRECT results with the 2.5 kg model at 6 V, one normal-speed run per route. Peak angles are absolute world-frame values after one second of settling. Each crossing includes braking and one second to settle.
+
+| Route | Travel | Peak roll | Peak pitch |
+|---|---:|---:|---:|
+| 5° up and down | 3.94 m | 1.76° | 2.12° |
+| 12° up and down | 3.93 m | 2.12° | 2.62° |
+| 8 mm stairs up and down | 3.94 m | 2.37° | 2.69° |
+| 20 mm stairs up and down | 3.94 m | 4.65° | 6.49° |
+| 8° bank forward | 3.93 m | 3.33° | 3.25° |
+| 8° bank reverse start | 3.93 m | 3.78° | 3.49° |
+| Moving board | stationary | 0.38° | 0.64° |
+
+All eight separate ramp and stair starts also passed at normal speed. The moving board with the previous standing pose and IMU alone produced 8.22° roll and 10.28° pitch. These tests cover straight approaches on the supplied geometry. Turning, larger steps, steeper slopes, different surfaces and real servo performance remain unverified.
+
+Run these checks after building in Ubuntu.
+
+```bash
+source /opt/ros/lyrical/setup.bash
+source install/setup.bash
+.venv/bin/python tools/test_board.py
+.venv/bin/python tools/test_terrain_gait.py
+.venv/bin/python tools/test_terrain_gait.py --full
+```
 
 ### Camera
 
@@ -53,7 +85,7 @@ Release movement keys before switching lanes. Number keys place Bori at the sele
 - In free camera hold Control and drag the left mouse button to orbit, middle to pan or right to zoom. Try two-finger scrolling to zoom with a trackpad.
 - Keyboard alternatives in free camera are **U/O** for orbit, **I/K** for tilt, **= / −** for zoom, **F/G** for horizontal pan and **Y/N** for vertical pan.
 
-### Terrain test results
+### Earlier flat-ground gait on the course (baseline)
 
 [Measurements](tools/course-results.csv) from 20 fixed-time PyBullet trials in UTM with the DS3218 model. One trial per start and speed. A crossing means 1.90 m of travel from an independent climb or descent start, or 3.90 m on the bank. The test ends if tilt exceeds 35°, centerline deviation exceeds 40 cm or the base drops below 18 cm world height. Time limits are 30 seconds for walking (45 on the longer bank) and 12 seconds for running. There is no steering assistance beyond the existing IMU controller. Each ramp has a 1.20 m horizontal run. Stair tread depth is 20 cm.
 

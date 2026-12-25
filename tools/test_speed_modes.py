@@ -20,7 +20,7 @@ class Modes(unittest.TestCase):
         self.assertLess(drive.control({pg.K_w,pg.K_q,pg.K_LSHIFT})[1].linear.x,.66)
 
     def test_camera(self):
-        node = SimpleNamespace(camera='follow',course=True,reposition=Mock())
+        node = SimpleNamespace(camera='follow',course=True,station=1,reposition=Mock())
         def key(letter):
             PavlovMiniPybullet.update_camera(node,{ord(letter):pb.KEY_WAS_TRIGGERED},
                                              {ord(letter)},[0.,0.,.27],0.)
@@ -36,6 +36,8 @@ class Modes(unittest.TestCase):
             self.assertEqual(node.camera,'map')
             key('6')
             node.reposition.assert_called_once_with(6)
+            key('p')
+            node.reposition.assert_called_with(11)
             self.assertEqual(node.camera,'follow')
 
     def test_native(self):
