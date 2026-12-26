@@ -43,8 +43,7 @@ extern "C" void draw_eye(uint8_t *out, const char *name, int right, uint32_t ms)
         } else if (mode=='f') {
             lit = (abs(x)<=5 && y>=-25 && y<10) || x*x+(y-21)*(y-21)<36;
         } else if (mode=='j') {
-            int r=x*x+y*y;
-            lit = (r<810 && r>459) || r<70;
+            lit = px>=32 && px<96 && py>=28 && py<36;
         } else if (shake) {
             // Hold a matching caret on each OLED throughout the handshake.
             lit = abs(x)<=32 && abs(y+16-abs(x))<=6;
