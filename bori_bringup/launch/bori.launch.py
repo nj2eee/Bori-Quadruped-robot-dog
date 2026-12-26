@@ -55,6 +55,7 @@ def start(context):
         nodes.append(Node(package='pavlov_mini_pybullet', executable='pavlov_mini_pybullet_node.py',
                           prefix=arg('python'), output='screen',
                           parameters=[{'robot_name': namespace, 'use_gui': arg('gui') == 'true',
+                                       'face_preview': preview,
                                        'twist_test': twist, 'pavlov_look': look}]))
     else:
         path = arg('calibration') if mode == 'hardware' else ''

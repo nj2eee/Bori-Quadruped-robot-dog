@@ -87,6 +87,7 @@ class PavlovMiniPybullet(Node):
                                     [2.05,-i*PITCH,BASE+TOP[i]+.34],COLORS[i],1.25)
         self.motors = None
         self.action = ''
+        self.face_preview = self.declare_parameter('face_preview',False).value
         self.idle_since = 0
         self.last_contact = [-100]*4
         if robot_name == 'bori_sim':
@@ -218,6 +219,10 @@ class PavlovMiniPybullet(Node):
         if msg.linear.x or msg.linear.y or msg.angular.z:
             self.idle_since = self.tick
 
+    def supported(self):
+        angles = pb.getEulerFromQuaternion(pb.getBasePositionAndOrientation(self.sim.robot)[1])
+        return self.tick-min(self.last_contact) <= 24 and max(map(abs,angles[:2])) <= .12
+
     def trick(self, req, res):
         name = req.gait_filename
         res.result = False
@@ -237,12 +242,16 @@ class PavlovMiniPybullet(Node):
             res.info = 'Use sit, stand, shake, beg, jump or dance'
         elif self.action or not self.started or self.tick-self.idle_since < 144:
             res.info = 'Wait for a steady stance'
-        elif self.tick-min(self.last_contact) > 24 or max(abs(v) for v in
-                pb.getEulerFromQuaternion(pb.getBasePositionAndOrientation(self.sim.robot)[1])[:2]) > .12:
+        elif not self.supported():
             res.info = 'Need level four-foot support'
         else:
-            self.action = name
-            self.start_tick = self.tick + (-self.tick)%24
+            if self.face_preview:
+                self.action = 'prepare:' + name
+                self.status.publish(String(data=self.action))
+                self.begin_at = time.monotonic() + 1.
+            else:
+                self.action = name
+                self.start_tick = self.tick + (-self.tick)%24
             res.result = True
             res.info = name
         return res
@@ -427,7 +436,16 @@ class PavlovMiniPybullet(Node):
                 self.twist.update_height(1/240)
                 self.motors.pitch_reference = self.twist.pitch
                 command = self.twist.joints(self.motors)
-            if self.action:
+            if self.action.startswith('prepare:') and time.monotonic() >= self.begin_at:
+                # Recheck stance after the preview, before moving any joints.
+                if self.supported() and self.tick-self.idle_since >= 144:
+                    self.action = self.action.removeprefix('prepare:')
+                    self.start_tick = self.tick
+                else:
+                    self.action = ''
+                    self.get_logger().warning('Cancelled emote: stance changed during preview')
+                self.status.publish(String(data=self.action or 'idle'))
+            if self.action and not self.action.startswith('prepare:'):
                 elapsed = (self.tick-self.start_tick)/240
                 if self.action != 'sit' and elapsed >= DURATION.get(self.action,SIT_TIME):
                     self.action = ''
@@ -442,7 +460,7 @@ class PavlovMiniPybullet(Node):
                 enabled = (self.station != 11 and self.tick >= self.reset_until
                            and now < min(self.motion_until,self.walk_until))
                 command = self.adaptive.step(*(self.motion if enabled else (0.,0.,0.)))
-            self.motors.step(command,self.action in ('','sit','stand'))
+            self.motors.step(command,self.action.startswith('prepare:') or self.action in ('','sit','stand'))
             if self.tick%12 == 0:
                 self.status.publish(String(data=self.action or 'idle'))
         pb.stepSimulation()

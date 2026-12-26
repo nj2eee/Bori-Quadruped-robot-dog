@@ -34,7 +34,7 @@ The face node observes contact_detection, vel_cmd and action under /bori_sim or 
 
 - Missing or invalid contacts show ! after 300 ms on hardware or 800 ms in simulation. A malformed array or explicit fault triggers immediately.
 - Four clear feet for at least 500 ms of continuous readings show X until any contact returns. This overrides heart eyes and can occur briefly during the simulated seated beg.
-- Action messages repeat while active and expire after 500 ms. Shake shows one `^` on each OLED, beg has large pupils, jump shows one centered `-` on each OLED and dance uses stars.
+- Action messages repeat while active and expire after 500 ms. Shake shows one `^` on each OLED, beg has large pupils, jump shows one centered `-` on each OLED and dance uses stars. With face_preview enabled, PyBullet announces prepare:shake, prepare:jump, prepare:beg, prepare:dance or prepare:sit for one second before starting the pose. The eyes stay on for one second after the action returns to idle. Hearts last through standing up. New actions, movement and contact warnings take priority. Live driving commands have no lead time. An explicit stop holds the last motion expression for one second.
 - Turns shift gaze, walking smiles and running narrows the eyes. Motion expires after 350 ms. A moving crouch displays motion.
 - A stationary sit or rest displays pulsing hearts. Ordinary idle blinks and falls asleep after 60 seconds.
 
