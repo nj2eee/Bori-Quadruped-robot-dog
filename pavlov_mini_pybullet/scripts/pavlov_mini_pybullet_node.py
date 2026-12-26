@@ -234,7 +234,7 @@ class PavlovMiniPybullet(Node):
             else:
                 res.info = 'Wait until seated'
         elif name not in DURATION and name != 'sit':
-            res.info = 'Use sit, stand, shake, beg or jump'
+            res.info = 'Use sit, stand, shake, beg, jump or dance'
         elif self.action or not self.started or self.tick-self.idle_since < 144:
             res.info = 'Wait for a steady stance'
         elif self.tick-min(self.last_contact) > 24 or max(abs(v) for v in
@@ -328,7 +328,7 @@ class PavlovMiniPybullet(Node):
             return
         self.update_camera(events,down,pos,yaw)
         toggle = 'stand' if self.action == 'sit' else 'sit'
-        for k, name in ((ord('t'),toggle),(ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump')):
+        for k, name in ((ord('t'),toggle),(ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump'),(ord('m'),'dance')):
             if (events.get(k,0) | events.get(k-32,0)) & pb.KEY_WAS_TRIGGERED:
                 self.notice_until = 0.
                 if self.action == 'sit' and name != 'stand':

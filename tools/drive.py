@@ -79,7 +79,7 @@ class Viewer:
         label(18,12,'BORI   /   SIM',self.bold,'#ffad62')
         label(255,12,state,self.bold,'#76ebce')
         label(645,14,f'{speed:5.1f} cm/s')
-        label(15,560,'WASD  Q/E Turn  Ctrl Slow  Shift Run  T Sit/Stand  H Shake  B Beg  J Jump  Space Stop')
+        label(15,560,'WASD  Q/E Turn  Ctrl Slow  Shift Run  T Sit/Stand  H Shake  B Beg  J Jump  M Dance  Space Stop')
         pg.display.flip()
 
 
@@ -93,7 +93,7 @@ def drive(node, launch):
     node.create_subscription(PoseStamped,'/bori_sim/ground_truth',lambda m: store('pose',m.pose),1)
     node.create_subscription(JointState,'/bori_sim/joints_state',lambda m: store('joints',m),1)
     trick = node.create_client(SetGait,'/bori_sim/trick')
-    actions = {pg.K_h:'shake',pg.K_b:'beg',pg.K_j:'jump'}
+    actions = {pg.K_h:'shake',pg.K_b:'beg',pg.K_j:'jump',pg.K_m:'dance'}
     status = ['idle']
     node.create_subscription(String,'/bori_sim/action',lambda m: status.__setitem__(0,m.data),1)
     keys = set()

@@ -72,7 +72,7 @@ def main():
         assert request('stand').result
         spin(2.5)
         assert states[-1]=='idle' and poses[-1].position.z>.145
-        for name in ('shake','beg','jump'):
+        for name in ('shake','beg','jump','dance'):
             states.clear()
             poses.clear()
             feet.clear()
@@ -91,6 +91,9 @@ def main():
             assert angle<5 and poses[-1].position.z>.14 and all(any(f[i] for f in feet[-20:]) for i in range(4))
             if name=='jump':
                 assert sum(not any(f) for f in feet)>=2 and max(p.position.z for p in poses)>.172
+            elif name=='dance':
+                assert max(p.position.y for p in poses)-min(p.position.y for p in poses)>.015
+                assert all(any(f) for f in feet)
             elif name=='shake':
                 assert feet.count([False,True,True,True])>40
             else:

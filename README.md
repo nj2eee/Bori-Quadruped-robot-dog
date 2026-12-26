@@ -171,9 +171,9 @@ While down, hold **W/S** to crawl forward or backward, **A/D** to move sideways 
 
 ### Tricks
 
-Stop driving, wait one second on level ground and tap **H** for a front-left handshake, **B** for a seated beg with both front paws raised or **J** for a small jump. The native window and the dashboard both support these keys. Each motion runs to completion and returns to stance. Space stops walking. Wait for the trick to finish before driving again. Overlapping requests and requests without recent four-foot support are rejected.
+Stop driving, wait one second on level ground and tap **H** for a front-left handshake, **B** for a seated beg with both front paws raised, **J** for a small jump or **M** for a six-second dance with side-to-side sways, dips and nods. The native window and the dashboard both support these keys. Each motion runs to completion and returns to stance. Space stops walking. Wait for the trick to finish before driving again. Overlapping requests and requests without recent four-foot support are rejected.
 
-To command a trick from another terminal while pilot runs, use the following. Replace shake with beg or jump as desired. Use domain 89 for the dashboard or the simulation's own ROS domain for headless launches.
+To command a trick from another terminal while pilot runs, use the following. Replace shake with beg, jump or dance as desired. Use domain 89 for the dashboard or the simulation's own ROS domain for headless launches.
 
 ```bash
 source /opt/ros/lyrical/setup.bash

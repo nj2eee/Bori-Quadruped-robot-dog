@@ -53,9 +53,9 @@ def run(path, name, balance=True, frames=None):
         r,y,_=np.degrees(pb.getEulerFromQuaternion(q))
         heights=[pb.getLinkState(sim.robot,i)[0][2] for i in feet]
         contacts=pb.getContactPoints(sim.robot,floor)
-        rows.append([t,p[2],r,y,*heights,len(contacts),any(c[3]==-1 for c in contacts)])
+        rows.append([t,p[2],r,y,*heights,len(contacts),any(c[3]==-1 for c in contacts),p[1]])
         if frames is not None and k>=0 and k%16==0:
-            frames.append(frame(sim,dict(shake='Handshake',beg='Seated beg',jump='Jump')[name]))
+            frames.append(frame(sim,dict(shake='Handshake',beg='Seated beg',jump='Jump',dance='Dance')[name]))
     a=np.array(rows)
     print(name,balance,'z range',a[:,1].min(),a[:,1].max(),'max angles',abs(a[:,2:4]).max(axis=0),'end',a[-1,:4],'air',sum(a[240:,8]==0),'rms',np.mean(a[240:,2:4]**2)**.5)
     return a
@@ -75,6 +75,10 @@ if __name__=='__main__':
             assert abs(a[-1,2:4]).max()<5 and a[-1,1]>.145
             if name=='shake':
                 assert (a[:,4]>.04).sum()>120 and np.ptp(a[660:840,4])>.018
+            elif name=='dance':
+                assert np.ptp(a[:,10])>.02 and np.ptp(a[:,1])>.012
+                assert abs(a[:,2:4]).max()<10 and (a[a[:,0]>=0,8]>0).all()
+                assert not a[:,9].any()
             elif name=='beg':
                 assert ((a[:,4]>.09)&(a[:,5]>.09)&(a[:,3]<-14)).sum()>180
             else:

@@ -18,7 +18,7 @@ def mix(a,b,u):
     return tuple(x+(y-x)*u for x,y in zip(a,b))
 
 
-DURATION = {'shake': 4., 'beg': 5., 'jump': 2.}
+DURATION = {'shake': 4., 'beg': 5., 'jump': 2., 'dance': 6.}
 
 
 SIT_TIME = 1.0
@@ -50,6 +50,14 @@ def targets(joints, name, t):
                 angles = mix(neutral,(0.,0.,-1.02),sit)
                 angles = mix(angles,(0.,0.,-2.28),blend(t,3.,3.5))
                 angles = mix(angles,neutral,blend(t,3.8,4.8))
+        elif name == 'dance':
+            # Four side-to-side swings, two dips per swing and a nod on each beat.
+            fade = blend(t,0.,.6) - blend(t,5.4,6.)
+            phase = math.tau * t / 1.5
+            front = 1 if leg[0] == 'f' else -1
+            dip = .010 * (1 - math.cos(2*phase))
+            nod = .009 * front * math.sin(2*phase)
+            angles = pose(0, .15 + fade*(nod-dip), .13*fade*math.sin(phase))
         elif name == 'jump':
             depth = (.15-.047*blend(t,.18,.66)+.067*blend(t,.7,.86)
                      -.035*blend(t,.93,1.005)+.015*blend(t,1.15,1.65))
