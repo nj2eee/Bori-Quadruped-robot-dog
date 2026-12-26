@@ -31,6 +31,8 @@ extern "C" void draw_eye(uint8_t *out, const char *name, int right, uint32_t ms)
     const int tilt = int(5*sinf(phase*2));
     for (int py=0; py<64; ++py) for (int px=0; px<128; ++px) {
         int x=px-64, y=py-32;
+        // Mirror the entire running eye, including its highlight and blink.
+        if (run && right) x = 63-px;
         bool lit=false;
         if (hearts) {
             int a=abs(x)-radius/2, b=y+radius/3;
@@ -52,14 +54,14 @@ extern "C" void draw_eye(uint8_t *out, const char *name, int right, uint32_t ms)
         } else if (happy) {
             lit = abs(x)<30 && abs(y+9-x*x/48-beat)<=5;
         } else {
-            x-=gaze;
+            if (!run) x-=gaze;
             int r=x*x+y*y;
             if (mode=='b') {
                 lit = r<830 && (r>600 || (x+8)*(x+8)+(y+9)*(y+9)<75 ||
                       (x-8)*(x-8)+(y-6)*(y-6)<24);
             } else {
                 lit = r<680 && (x+8)*(x+8)+(y+10)*(y+10)>43;
-                if (run) lit &= y>side*x/2-9;
+                if (run) lit &= y>x/2-9;
             }
         }
         if (lit) out[(py/8)*128+px] |= uint8_t(1u<<(py%8));
