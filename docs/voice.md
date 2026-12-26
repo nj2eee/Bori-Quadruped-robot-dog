@@ -29,7 +29,7 @@ ros2 topic echo /bori_sim/audio_event
 |---|---|
 | Startup or waking from sleep | Wake on entry to idle |
 | T | Rest as lowering starts, wake as standing begins |
-| H | Front-left paw clears the ground while the other three support BORI, from 0.85 s into the action |
+| H | One second after the handshake motion starts, independent of paw contact |
 | B | Both front paws clear the floor with both back paws down, from 1.2 s into the action |
 | J | Rising cue when all paws leave the floor, landing cue on first renewed foot contact |
 | M | Six seconds of dance audio starting on the actual dance action |

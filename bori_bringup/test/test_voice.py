@@ -34,9 +34,24 @@ class VoiceTest(unittest.TestCase):
             self.assertIsNone(c.update(name,'idle',i+2.1))
         self.assertIsNone(c.update('idle','idle',20))
 
+    def test_handshake_from_motion_start(self):
+        c = Cues()
+        self.assertIsNone(c.update('shake','prepare:shake',0))
+        self.assertIsNone(c.timed(1))
+        c.update('shake','shake',1)
+        c.activity('shake',1.9)
+        self.assertIsNone(c.contact([0,1,1,1],1.91))
+        self.assertIsNone(c.timed(1.999))
+        self.assertEqual(c.timed(2),'shake')
+        self.assertIsNone(c.timed(2.1))
+        c.activity('idle',3)
+        c.activity('shake',4)
+        c.activity('idle',4.9)
+        self.assertIsNone(c.timed(5))
+
     def test_contact_timing(self):
         c = Cues()
-        for name,feet,delay in [('shake',[0,1,1,1],.95),('beg',[0,0,1,1],1.4)]:
+        for name,feet,delay in [('beg',[0,0,1,1],1.4)]:
             self.assertIsNone(c.update(name,'prepare:'+name,0))
             self.assertIsNone(c.update(name,name,1))
             self.assertIsNone(c.contact(feet,1.1))

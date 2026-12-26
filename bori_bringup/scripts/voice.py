@@ -35,6 +35,13 @@ class Cues:
                 self.stood = True
         self.action_at = now
 
+    def timed(self, now):
+        if self.action == 'shake' and self.phase == 'waiting' and now-self.started >= 1.0:
+            self.phase = 'done'
+            if self.previous == 'shake' and now-self.action_at <= .5:
+                return 'shake'
+        return None
+
     def contact(self, feet, now):
         if len(feet) != 4 or now-self.action_at > .5:
             return None
@@ -53,9 +60,6 @@ class Cues:
         elif self.phase == 'waiting':
             # Ignore settling chatter before the planned paw lift.
             elapsed = now-self.started
-            if self.action == 'shake' and elapsed >= .85 and not feet[0] and all(feet[1:]):
-                self.phase = 'done'
-                return 'shake'
             if self.action == 'beg' and elapsed >= 1.2 and not any(feet[:2]) and all(feet[2:]):
                 self.phase = 'done'
                 return 'beg'
@@ -73,7 +77,7 @@ class Cues:
         old = self.previous
         self.previous = state
         if state in ('shake','beg','jump'):
-            return None  # contact callbacks use actual foot transitions
+            return None  # handled by timer or contact callbacks
         if state in ('dance','rest'):
             if (state,action) in (('dance','dance'),('rest','sit'),('rest','stand')) and self.phase == 'waiting':
                 self.phase = 'done'
@@ -158,6 +162,10 @@ def main():
         nonlocal playing, current
         if not channel:
             return
+        now = time.monotonic()
+        timed = cues.timed(now)
+        if timed and now-last_face < .3:
+            play(timed)
         level = max(0.,min(1.,node.get_parameter('volume').value))
         if current != level:
             channel.set_volume(level)
@@ -188,7 +196,7 @@ def main():
         node.create_subscription(String,'action',activity,1)
         node.create_subscription(ContactDetection,'contact_detection',contact,10)
         node.create_subscription(String,'expression',expression,1)
-        node.create_timer(.05,monitor)
+        node.create_timer(.01,monitor)
         rclpy.spin(node)
     except (pygame.error,OSError) as error:
         node.get_logger().error(f'Audio unavailable: {error}')
