@@ -46,6 +46,9 @@ try:
     assert span < .001 and support and all(support),span
     assert 'look_right' in eyes and eyes[-1]=='rest'
     assert set(sounds).intersection(('coo','peep','trill'))
+    spin(7)
+    assert 'rest_dash' in eyes and 'jump' not in sounds, (eyes[-1:], sounds)
+    print('Verified resting dashes without jump audio')
     request('stand')
     spin(4)
     for kind in ('stairs','uphill','downhill'):

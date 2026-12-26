@@ -2,6 +2,37 @@
 import math
 
 
+class PawWake:
+    """Recognize one front contact opening and closing at 240 physics ticks/s."""
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.grounded = self.lifted = self.paw = self.returned = None
+
+    def update(self, tick, feet, seated):
+        if not seated or len(feet) != 4 or not all(feet[2:]) or not any(feet[:2]):
+            self.reset()
+            return False
+        if all(feet):
+            if self.grounded is None:
+                self.grounded = tick
+            if self.lifted is not None:
+                if self.returned is None:
+                    self.returned = tick
+                if tick-self.returned >= 24:  # 100 ms back on all four
+                    wake = self.returned-self.lifted >= 48  # plus 50 ms contact filter
+                    self.reset()
+                    return wake
+        elif self.grounded is None or tick-self.grounded < 120:
+            self.reset()
+        elif self.lifted is None:
+            self.lifted, self.paw = tick, 0 if not feet[0] else 1
+        elif self.returned is not None or feet[self.paw]:
+            self.reset()
+        return False
+
+
 def blend(t, start, end):
     u = min(1., max(0., (t-start)/(end-start)))
     return u*u*(3-2*u)

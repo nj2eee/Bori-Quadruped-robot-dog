@@ -10,7 +10,7 @@ from geometry_msgs.msg import Twist
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
 from pavlov_mini_msgs.msg import ContactDetection, Terrain
-from face_state import Face
+from face_state import Face, eye_pattern
 
 
 class Preview:
@@ -31,7 +31,7 @@ class Preview:
         cv, np = self.cv, self.np
         panel = np.full((205,568,3), (40,29,18), np.uint8)
         for i in range(2):
-            self.draw(self.buf.ctypes.data, state.encode(), i, int(now*1000))
+            self.draw(self.buf.ctypes.data, eye_pattern(state).encode(), i, int(now*1000))
             pixels = np.unpackbits(self.buf, axis=0, bitorder='little')*255
             x = 20+i*272
             panel[16:144,x:x+256] = cv.resize(pixels,(256,128),interpolation=cv.INTER_NEAREST)[:,:,None]
@@ -85,7 +85,7 @@ class FaceNode(Node):
                     raise OSError('No face handshake')
                 self.get_logger().info('OLED addresses (0 = absent): '+repr(reply))
                 return
-            self.link.write(('FACE,'+state+'\n').encode())
+            self.link.write(('FACE,'+eye_pattern(state)+'\n').encode())
         except OSError as err:
             if self.link:
                 self.link.close()

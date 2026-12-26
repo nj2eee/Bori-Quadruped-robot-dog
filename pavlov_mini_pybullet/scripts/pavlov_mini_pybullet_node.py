@@ -21,7 +21,7 @@ from bori_modes import velocity
 from ds3218 import Actuators
 from terrain_gait import TerrainGait
 from terrain import TiltBoard, Course, course_view, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
-from skills_sim import targets, DURATION, SIT_TIME
+from skills_sim import targets, DURATION, SIT_TIME, PawWake
 from std_msgs.msg import String
 from pavlov_mini_sim import PavlovMiniSim
 
@@ -90,6 +90,8 @@ class PavlovMiniPybullet(Node):
         self.action = ''
         self.face_preview = self.declare_parameter('face_preview',False).value
         self.idle_since = 0
+        self.paw_wake = PawWake()
+        self.last_drive_tick = 0
         self.last_contact = [-100]*4
         if robot_name == 'bori_sim':
             self.motors = Actuators(self.sim,
@@ -222,7 +224,15 @@ class PavlovMiniPybullet(Node):
         if msg.angular.z or msg.linear.y or msg.linear.x < 0:
             self.turn_until = self.tick+96
         if msg.linear.x or msg.linear.y or msg.angular.z:
-            self.idle_since = self.tick
+            self.last_drive_tick = self.idle_since = self.tick
+
+    def check_paw_wake(self):
+        seated = (self.action == 'sit' and self.tick-self.start_tick >= SIT_TIME*240
+                  and not getattr(self, 'driving', False) and self.tick-self.last_drive_tick >= 144)
+        # Bullet can miss a few samples even at rest. Bridge up to 50 ms.
+        feet = [self.tick-last <= 12 for last in self.last_contact]
+        if self.paw_wake.update(self.tick, feet, seated) and self.supported():
+            self.trick(SetGait.Request(gait_filename='stand'), SetGait.Response())
 
     def auto_rest(self):
         # idle_since is a physics tick. Measure the idle interval in wall time
@@ -510,6 +520,8 @@ class PavlovMiniPybullet(Node):
             if touching:
                 self.last_contact[i] = self.tick
         self.contact_pub.publish(self.contact_msg)
+        if self.motors:
+            self.check_paw_wake()
         if self.course and self.tick % 24 == 0:
             pos, q = pb.getBasePositionAndOrientation(self.sim.robot)
             view = Terrain()

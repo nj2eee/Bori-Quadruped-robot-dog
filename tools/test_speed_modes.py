@@ -10,11 +10,42 @@ import pybullet as pb
 import drive
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'pavlov_mini_pybullet/scripts'))
 from pavlov_mini_pybullet_node import PavlovMiniPybullet
+from skills_sim import PawWake
 from paired_twist import PairedTwist, PavlovLook
 from ament_index_python.packages import get_package_share_directory
 
 
 class Modes(unittest.TestCase):
+    def test_paw_stand(self):
+        def gesture(raised, duration=72, driving=False, level=True):
+            node = SimpleNamespace(action='sit', tick=480, start_tick=0,
+                                   paw_wake=PawWake(), last_contact=[0]*4, driving=driving, last_drive_tick=0,
+                                   twist=None, course=False, face_preview=True, status=Mock(),
+                                   supported=lambda: level)
+            node.trick = lambda req,res: PavlovMiniPybullet.trick(node,req,res)
+            def feed(feet, ticks):
+                for _ in range(0,ticks,2):
+                    node.tick += 2
+                    for i,touch in enumerate(feet):
+                        if touch:
+                            node.last_contact[i] = node.tick
+                    PavlovMiniPybullet.check_paw_wake(node)
+            feed([True]*4,144)
+            feed(raised,duration)
+            feed([True]*4,24)
+            self.assertEqual(node.action,'sit')
+            feed([True]*4,24)
+            return node.action
+
+        for foot in range(4):
+            raised = [i != foot for i in range(4)]
+            self.assertEqual(gesture(raised),'prepare:stand' if foot < 2 else 'sit')
+            self.assertEqual(gesture(raised,20),'sit')
+            self.assertEqual(gesture(raised,driving=True),'sit')
+            self.assertEqual(gesture(raised,level=False),'sit')
+        self.assertEqual(gesture([False]*4),'sit')
+        self.assertEqual(gesture([False,False,True,True]),'sit')
+
     def test_auto_rest(self):
         node = SimpleNamespace(started=True, action='', course=None, driving=False,
                                idle_since=0, rest_activity=None, rest_deadline=None,

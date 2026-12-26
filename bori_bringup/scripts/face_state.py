@@ -5,6 +5,11 @@ SLEEP_AFTER = 300.
 TRICKS = ('beg', 'dance', 'jump', 'shake')
 
 
+def eye_pattern(state):
+    # Reuse the installed Black Pill's static bars without sending a jump event to ROS.
+    return 'jump' if state == 'rest_dash' else state
+
+
 class Face:
     def __init__(self, now, simulation=False):
         self.timeout = .8 if simulation else .3
@@ -51,6 +56,10 @@ class Face:
             self.direction, self.motion_seen = direction, now
 
     def resting_face(self, now):
+        elapsed = now-self.idle_since
+        if 10. <= elapsed < 11.:
+            self.look_until = now
+            return 'rest_dash'
         if now < self.look_until:
             return self.glance
         noticed = now-self.motion_seen < .6
@@ -60,7 +69,7 @@ class Face:
             self.look_until = now + random.uniform(1.2,2.2)
             self.next_look = self.look_until + random.uniform(6.,14.)
             return self.glance
-        return 'rest'
+        return 'rest_dash' if elapsed >= 10. else 'rest'
 
     def velocity(self, x, y, yaw, now):
         prior = self.motion if now-self.motion_at <= .35 else 'idle'
@@ -82,9 +91,9 @@ class Face:
         action = action.removeprefix('prepare:')
         motion = self.motion if now-self.motion_at <= .35 else 'idle'
         resting = action in ('sit','rest') or (self.rest and action == 'idle')
-        if self.resting != resting or action not in ('idle','sit','rest') or motion != 'idle':
+        if self.action == 'prepare:sit' or self.resting != resting or action not in ('idle','sit','rest') or motion != 'idle':
             self.idle_since = self.look_until = now
-            self.next_look = now + random.uniform(6.,10.)
+            self.next_look = now + random.uniform(12.,16.)
         self.resting = resting
         if now-self.contact_at > self.timeout or action == 'fault':
             self.idle_since = now

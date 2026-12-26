@@ -79,6 +79,8 @@ class Cues:
         return None
 
     def update(self, state, action, now):
+        if state == 'rest_dash':
+            state = 'rest'
         if action != self.action:
             self.activity(action,now)
         if state == 'fault' and self.previous is None:

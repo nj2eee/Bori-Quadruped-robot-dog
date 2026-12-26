@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from face_state import Face
+from face_state import Face, eye_pattern
 
 
 class FaceTest(unittest.TestCase):
@@ -124,7 +124,15 @@ class FaceTest(unittest.TestCase):
         f.rest = True
         f.contact([True]*4,0)
         self.assertEqual(f.select(0),'rest')
-        f.contact([True]*4,11)
-        self.assertIn(f.select(11),('look_left','look_right'))
-        f.contact([True]*4,14)
-        self.assertEqual(f.select(14),'rest')
+        for t,expected in [(9.99,'rest'),(10,'rest_dash'),(11,'rest_dash')]:
+            f.contact([True]*4,t)
+            self.assertEqual(f.select(t),expected)
+        self.assertEqual(eye_pattern('rest_dash'),'jump')
+        f.contact([True]*4,16)
+        self.assertIn(f.select(16),('look_left','look_right'))
+        f.contact([True]*4,19)
+        self.assertEqual(f.select(19),'rest_dash')
+        f.rest = False
+        f.select(19.1)
+        f.rest = True
+        self.assertEqual(f.select(19.2),'rest')

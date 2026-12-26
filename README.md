@@ -181,7 +181,11 @@ Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if 
 
 ### Four-legged sit
 
-Releasing the movement keys stops walking. After 60 seconds of inactivity the walking simulator requests the same four-legged sit as **T**. Movement, emotes and standing back up restart the countdown. The usual stance and contact checks still apply. With the preview enabled, the eyes and sound lead the lowering motion by one second. You can also tap **T** manually after one second at a standstill. Bori stays down with IMU correction active until you tap **T** again to stand. Allow one second for each transition.
+Releasing the movement keys stops walking. After 60 seconds of inactivity the walking simulator requests the same four-legged sit as **T**. Movement, emotes and standing back up restart the countdown. The usual stance and contact checks still apply. With the preview enabled, the eyes and sound lead the lowering motion by one second. You can also tap **T** manually after one second at a standstill. Bori stays down with IMU correction active. Tap **T** again to stand. Allow one second for each transition.
+
+In the walking simulator, after half a second on all four feet while seated, lift either front paw for at least 0.25 seconds and put it back down. The other three feet must keep contact. After 0.1 seconds back on all four feet and a level stance check, BORI requests the same stand as **T**. The detector filters brief contact gaps up to 50 ms. Contact loss can also mean uneven ground. This feature is simulation-only. The physical robot still needs a commissioned sit and stand controller.
+
+Run `ROS_DOMAIN_ID=96 .venv/bin/python tools/test_paw_wake.py` in a sourced Ubuntu workspace to test each front switch with synthetic contact loss and a PyBullet stand.
 
 While down, hold **W/S** to crawl forward or backward, **A/D** to move sideways and **Q/E** to turn. The arrow keys also work. Release movement keys or press **Space** to stop in the low pose. The feet lift in diagonal pairs as Bori moves. Shift is capped to a short stride. Release movement keys and tap **T** to stand. The ROS trick service accepts `sit` and `stand`. Stand before asking for other tricks.
 
