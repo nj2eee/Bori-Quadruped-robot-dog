@@ -9,14 +9,20 @@ import time
 
 COMMANDS = {
     'come forward': 'forward', 'turn left': 'left', 'turn right': 'right',
-    'sit': 'sit', 'sit down': 'sit', 'stand up': 'stand', 'wake up': 'stand',
+    'sit': 'sit', 'sit down': 'sit', 'stand up': 'stand',
     'shake hands': 'shake', 'dance': 'dance', 'beg': 'beg',
     'find the ball': 'ball', 'leave the ball': 'leave',
-    'go to sleep': 'sleep', 'good boy': 'praise', 'stop': 'stop',
+    'walk forward': 'walk', 'move backward': 'back',
+    'move left': 'strafe_left', 'move right': 'strafe_right',
+    'turn around': 'around', 'look up': 'lookup', 'go to rest': 'sit',
+    'good morning': 'morning', 'hello bore e': 'hello', 'hello bo ree': 'hello',
+    'be quiet': 'quiet', 'speak': 'speak', 'play dead': 'dead', 'stop': 'stop',
 }
 # The small English model lacks the proper noun Bori.
 WAKE = ('hey bore e', 'hey bo ree')
-GRAMMAR = [*WAKE, *COMMANDS, 'hey alexa', 'hey siri', '[unk]']
+GRAMMAR = [*WAKE, *COMMANDS, 'hey alexa', 'hey siri', '[unk]',
+           # Rejection phrases prevent forced matches to similar active commands.
+           'wake up', 'good boy', 'go to sleep']
 
 
 class Gate:
@@ -32,7 +38,7 @@ class Gate:
                 return 'listen'
             if phrase.startswith(prefix + ' '):
                 return COMMANDS.get(phrase[len(prefix)+1:])
-        if armed or phrase == 'stop':
+        if armed or phrase == 'stop' or COMMANDS.get(phrase) == 'hello':
             return COMMANDS.get(phrase)
 
 

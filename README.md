@@ -32,14 +32,20 @@ and leave a pause between commands. This is a limited English vocabulary.
 | Phrase | Behavior |
 | --- | --- |
 | Stop (no wake needed) | Stop walking or tracking and cancel pending poses. An emote already underway finishes. |
-| Stand up / wake up | Rise from the seated position. |
-| Sit / sit down / go to sleep | Sit on four legs. Sleep also closes the eyes. |
+| Stand up | Rise from the seated position. |
+| Sit / sit down / go to rest | Sit on four legs. Automatic idle sleep remains enabled. |
+| Walk forward | Keep walking until you say **stop**. Stay ready to press Space if recognition misses it. |
+| Move backward / move left / move right | Reverse or sidestep for 1.6 seconds. |
+| Turn around | Turn left approximately 180° using simulated IMU heading, with a 25-second timeout. |
+| Look up | Tilt the body nose-up briefly and return to level. |
+| Play dead | Crouch on all four feet with X eyes. Say “Hey BORI, stand up” to rise. |
 | Come forward / turn left / turn right | Move for up to 1.6 seconds from a steady standing pose. |
 | Shake hands / beg / dance | Perform the existing emote from standing. |
 | Find the ball / leave the ball | Start or cancel yellow ball tracking in the simulated camera. |
-| Good boy | Hearts and a trill. |
+| Good morning / hello BORI | Hearts and a trill. “Hello BORI” also works alone as a greeting. |
+| Be quiet / speak | Mute or restore BORI’s sounds. Voice recognition stays on. |
 
-Movement keys override spoken driving. Space stops driving. The microphone
+Start movement from a steady standing pose. Say **stop** before switching from continuous walking to a new pose or direction. Movement keys override spoken driving. Space stops driving. The microphone
 heartbeat expires after 1.5 seconds without updates, cancelling voice-driven
 walking and tracking. The listener restarts after a capture failure and requires a fresh wake phrase. Use the keyboard if speech is missed. Recognition can
 misfire in noise. Voice is confined to the simulation and is not an emergency stop.

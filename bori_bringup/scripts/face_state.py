@@ -2,12 +2,12 @@
 import random
 
 SLEEP_AFTER = 300.
-TRICKS = ('beg', 'dance', 'jump', 'shake')
+TRICKS = ('beg', 'dance', 'jump', 'shake', 'lookup')
 
 
 def eye_pattern(state):
     # Reuse the installed Black Pill's static bars without sending a jump event to ROS.
-    return {'rest_dash':'jump', 'listening':'beg', 'happy':'rest'}.get(state, state)
+    return {'rest_dash':'jump', 'listening':'beg', 'happy':'rest', 'dead':'x', 'lookup':'beg'}.get(state, state)
 
 
 class Face:
@@ -27,14 +27,14 @@ class Face:
         self.held = 'idle'
 
         self.reply_until = now
-        self.sleep_requested = False
+        self.play_dead = False
 
     def hear(self, event, now):
         if event == 'pulse':
             return
         self.reply_until = now
-        self.sleep_requested = event == 'sleep'
-        if event in ('listen','praise'):
+        self.play_dead = event == 'dead'
+        if event in ('listen','hello','morning'):
             self.reply = 'listening' if event == 'listen' else 'happy'
             self.reply_until = now + (5. if event == 'listen' else 1.5)
             self.idle_since = now
@@ -114,11 +114,11 @@ class Face:
         if self.air_since is not None and self.contact_at-self.air_since >= .5:
             return 'x'
         if motion != 'idle' or action == 'stand':
-            self.sleep_requested = False
+            self.play_dead = False
         if now < self.reply_until and now >= self.worry_until and action not in TRICKS:
             return self.reply
-        if self.sleep_requested and action == 'sit' and self.action == 'sit' and now >= self.worry_until:
-            return 'sleep'
+        if self.play_dead and action == 'sit' and self.action == 'sit' and now >= self.worry_until:
+            return 'dead'
         if now-self.idle_since >= SLEEP_AFTER:
             return 'sleep'
         if now < self.worry_until:

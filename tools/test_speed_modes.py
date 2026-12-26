@@ -29,7 +29,7 @@ class Modes(unittest.TestCase):
             self.assertIsNone(node.spoken)
             send('pulse')
             send('forward')
-            self.assertEqual(node.spoken, (6.6,1,0))
+            self.assertEqual(node.spoken, (6.6,'forward'))
             send('offline')
             self.assertIsNone(node.spoken)
             self.assertEqual(node.vel.publish.call_args.args[0].linear.x,0.)
@@ -45,6 +45,27 @@ class Modes(unittest.TestCase):
             clock.return_value = 7.
             send('dance')
             self.assertEqual(node.action,'sit')
+
+    def test_voice_axes(self):
+        n = SimpleNamespace(mic_until=100., action='')
+        for name, expected in [('back',(-1,0,0)), ('strafe_left',(0,1,0)),
+                               ('strafe_right',(0,-1,0)), ('left',(0,0,1)), ('right',(0,0,-1))]:
+            n.spoken = (1.6,name)
+            self.assertEqual(PavlovMiniPybullet.voice_axes(n,1.),expected)
+            self.assertEqual(PavlovMiniPybullet.voice_axes(n,1.61),(0,0,0))
+        n.spoken = (float('inf'),'walk')
+        self.assertEqual(PavlovMiniPybullet.voice_axes(n,90.),(1,0,0))
+        self.assertEqual(PavlovMiniPybullet.voice_axes(n,100.),(0,0,0))
+        self.assertIsNone(n.spoken)
+
+    def test_half_turn_crosses_pi(self):
+        n = SimpleNamespace(mic_until=10., action='', spoken=(25.,'around'),
+                            last_heading=3., turned=0., motors=SimpleNamespace())
+        for yaw in (-3.,-2.,-1.,-.15):
+            n.motors.imu = (pb.getQuaternionFromEuler([0,0,yaw]),None)
+            axes = PavlovMiniPybullet.voice_axes(n,1.)
+            self.assertEqual(axes,(0,0,int(yaw < -.2)))
+        self.assertIsNone(n.spoken)
 
     def test_paw_stand(self):
         def gesture(raised, duration=72, driving=False, level=True):

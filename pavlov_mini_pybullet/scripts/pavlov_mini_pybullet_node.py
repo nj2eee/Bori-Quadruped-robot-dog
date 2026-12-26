@@ -464,28 +464,54 @@ class PavlovMiniPybullet(Node):
             if not self.set_tracking(True):
                 return
             self.voice_ball = True
-        elif name in ('listen','praise'):
+        elif name in ('listen','hello','morning','quiet','speak'):
             self.rest_deadline = None
         elif self.driving or (self.ball and self.ball.active):
             name = 'Stop first'
-        elif name in ('forward','left','right'):
+        elif name in ('forward','walk','back','strafe_left','strafe_right','left','right','around'):
             if self.action or self.blocked or not self.started or not self.supported():
                 name = 'Stand still first'
+            elif name == 'around' and not self.motors.imu:
+                name = 'IMU unavailable'
             else:
-                self.spoken = (now + 1.6, int(name == 'forward'),
-                               int(name == 'left') - int(name == 'right'))
-        elif name in ('stand','sit','shake','dance','beg','sleep'):
-            if not (name == 'sleep' and self.action == 'sit'):
-                pose = 'sit' if name == 'sleep' else name
+                if name == 'around':
+                    self.last_heading = pb.getEulerFromQuaternion(self.motors.imu[0])[2]
+                    self.turned = 0.
+                duration = {'walk':float('inf'), 'around':25.}.get(name, 1.6)
+                self.spoken = (now + duration, name)
+        elif name in ('stand','sit','shake','dance','beg','dead','lookup'):
+            if not (name in ('dead','sit') and self.action == 'sit'):
+                pose = 'sit' if name == 'dead' else name
                 result = self.trick(SetGait.Request(gait_filename=pose),SetGait.Response())
                 if not result.result:
                     name = result.info
         else:
             return
-        self.feedback.publish(String(data=name if name in ('listen','praise','sleep') else 'clear'))
+        feedback = ('listen','hello','morning','quiet','speak','dead')
+        self.feedback.publish(String(data=name if name in feedback else 'clear'))
         self.notice = 'Voice: ' + name
         self.notice_until = now + 2.
         self.get_logger().info(self.notice)
+
+    def voice_axes(self, now):
+        until, name = self.spoken
+        if now >= until or now >= self.mic_until or self.action:
+            self.spoken = None
+            return 0,0,0
+        if name == 'around':
+            if not self.motors.imu:
+                self.spoken = None
+                return 0,0,0
+            heading = pb.getEulerFromQuaternion(self.motors.imu[0])[2]
+            self.turned += (heading-self.last_heading+np.pi) % (2*np.pi)-np.pi
+            self.last_heading = heading
+            if self.turned >= np.pi-.05:
+                self.spoken = None
+                return 0,0,0
+            return 0,0,1
+        return (int(name in ('walk','forward')) - int(name == 'back'),
+                int(name == 'strafe_left') - int(name == 'strafe_right'),
+                int(name == 'left') - int(name == 'right'))
 
     def keys(self):
         pos, quat = pb.getBasePositionAndOrientation(self.sim.robot)
@@ -525,11 +551,10 @@ class PavlovMiniPybullet(Node):
         y = axis([ord('a')],[ord('d')])
         z = axis([ord('q'),pb.B3G_LEFT_ARROW],[ord('e'),pb.B3G_RIGHT_ARROW])
         if getattr(self,'spoken',None):
-            until, forward, turn = self.spoken
-            if time.monotonic() >= until or self.action or tracking or x or y or z:
+            if tracking or x or y or z:
                 self.spoken = None
             else:
-                x, z = forward, turn
+                x, y, z = self.voice_axes(time.monotonic())
         mode, target = velocity(x, y, z, pb.B3G_CONTROL in down,
                                 pb.B3G_SHIFT in down and not getattr(self,'spoken',None))
         moving = bool(x or y or z) and self.action in ('','sit')
@@ -541,8 +566,11 @@ class PavlovMiniPybullet(Node):
         if self.course and self.station == 11:
             moving = False
         now = time.monotonic()
+        # Refresh only while the voice watchdog or tracker owns motion.
         if tracking:
             self.deadline = now+.35
+        elif getattr(self,'spoken',None):
+            self.deadline = now+8  # Preserve the held-key limit on manual takeover.
         if not moving:
             self.blocked = False
         if ord(' ') in down or (self.driving and now >= self.deadline):

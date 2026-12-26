@@ -17,6 +17,18 @@ class Speech(unittest.TestCase):
             self.assertIsNone(gate.parse(phrase, 2))
         self.assertEqual(gate.parse('stop', 3), 'stop')
 
+    def test_revised_phrases(self):
+        gate = Gate()
+        for phrase in ('good boy','wake up','go to sleep'):
+            self.assertIsNone(gate.parse('hey bore e '+phrase, 1))
+            gate.parse('hey bo ree', 2)
+            self.assertIsNone(gate.parse(phrase, 3))
+        self.assertEqual(gate.parse('hello bore e', 4), 'hello')
+        self.assertIsNone(gate.parse('walk forward', 5))
+        self.assertEqual(gate.parse('hey bore e walk forward', 6), 'walk')
+        self.assertEqual(gate.parse('hey bore e come forward', 7), 'forward')
+        self.assertEqual(gate.parse('hey bore e go to rest', 8), 'sit')
+
     def test_window(self):
         gate = Gate()
         for prefix in WAKE:
@@ -39,11 +51,11 @@ class Speech(unittest.TestCase):
         cues = Cues()
         self.assertEqual(cues.update('listening','idle',1), 'peep')
         self.assertIsNone(cues.update('listening','idle',1.1))
-        face.hear('praise', 1.2)
+        face.hear('hello', 1.2)
         self.assertEqual(cues.update(face.select(1.2),'idle',1.2), 'trill')
-        face.hear('sleep', 1.3)
+        face.hear('dead', 1.3)
         face.activity('sit', 1.3)
-        self.assertEqual(face.select(1.3), 'sleep')
+        self.assertEqual(face.select(1.3), 'dead')
         face.contact([False]*4, 1.4)
         face.contact([False]*4, 1.65)
         face.contact([False]*4, 1.9)

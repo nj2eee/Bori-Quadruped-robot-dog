@@ -49,7 +49,7 @@ def mix(a,b,u):
     return tuple(x+(y-x)*u for x,y in zip(a,b))
 
 
-DURATION = {'shake': 4., 'beg': 5., 'jump': 2., 'dance': 6.}
+DURATION = {'shake': 4., 'beg': 5., 'jump': 2., 'dance': 6., 'lookup': 3.}
 
 
 SIT_TIME = 1.0
@@ -63,6 +63,9 @@ def targets(joints, name, t):
             u = blend(t,0.,SIT_TIME)
             depth = .15-.05*(u if name == 'sit' else 1-u)
             angles = pose(0,depth)
+        elif name == 'lookup':
+            lift = blend(t,0.,.8) - blend(t,2.2,3.)
+            angles = pose(0,.15 + (.015 if leg[0]=='f' else -.015)*lift)
         elif name == 'shake':
             shift = blend(t,.2,.85)-blend(t,3.1,3.8)
             paw = blend(t,.9,1.4)-blend(t,2.65,3.1)

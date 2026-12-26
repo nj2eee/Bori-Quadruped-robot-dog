@@ -106,6 +106,8 @@ class Cues:
             return None  # contact callbacks use actual foot transitions
         if state == old:
             return None
+        if state == 'dead':
+            return 'x'
         if state in ('listening', 'happy'):
             return 'peep' if state == 'listening' else 'trill'
         if state == 'idle':
@@ -141,6 +143,21 @@ def main():
     samples = {}
     channel = None
 
+    muted = False
+
+    def feedback(msg):
+        nonlocal muted, playing
+        if msg.data == 'quiet':
+            muted = True
+            channel.stop()
+            touchdown.stop()
+            playing = None
+            node.get_logger().info('Expression audio muted')
+        elif msg.data == 'speak':
+            muted = False
+            node.get_logger().info('Expression audio enabled')
+            play('peep')
+
     def activity(msg):
         nonlocal action, action_at
         action, action_at = msg.data, time.monotonic()
@@ -163,7 +180,7 @@ def main():
 
     def play(cue):
         nonlocal playing
-        if cue and channel and node.get_parameter('volume').value > 0:
+        if cue and not muted and channel and node.get_parameter('volume').value > 0:
             # Never queue outdated sounds behind a warning.
             if playing in ('fault','x') and channel.get_busy() and cue not in ('fault','x'):
                 return
@@ -216,6 +233,8 @@ def main():
         node.create_subscription(String,'action',activity,1)
         node.create_subscription(ContactDetection,'contact_detection',contact,10)
         node.create_subscription(String,'expression',expression,1)
+        if node.get_namespace() == '/bori_sim':
+            node.create_subscription(String,'speech_feedback',feedback,4)
         node.create_timer(.01,monitor)
         rclpy.spin(node)
     except (pygame.error,OSError) as error:
