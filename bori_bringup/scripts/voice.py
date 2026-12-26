@@ -16,18 +16,54 @@ class Cues:
     def __init__(self, startup_grace=2.):
         self.startup_grace = startup_grace
         self.previous = None
-        self.dancing = False
         self.last_move = {}
         self.fault_since = None
+        self.started = 0.
+        self.action = 'idle'
+        self.action_at = float('-inf')
+        self.phase = 'waiting'
+        self.stood = False
+
+    def activity(self, name, now):
+        if name != self.action:
+            self.action = name
+            self.phase = 'waiting'
+            self.started = now
+            if name == 'sit':
+                self.stood = False
+            elif name == 'stand':
+                self.stood = True
+        self.action_at = now
+
+    def contact(self, feet, now):
+        if len(feet) != 4 or now-self.action_at > .5:
+            return None
+        if self.previous in ('fault','x'):
+            return None
+        if self.action == 'jump':
+            # Require support first. Only the first flight and touchdown count.
+            if self.phase == 'waiting' and any(feet):
+                self.phase = 'ground'
+            elif self.phase == 'ground' and not any(feet):
+                self.phase = 'air'
+                return 'jump'
+            elif self.phase == 'air' and any(feet):
+                self.phase = 'done'
+                return 'landing'
+        elif self.phase == 'waiting':
+            # Ignore settling chatter before the planned paw lift.
+            elapsed = now-self.started
+            if self.action == 'shake' and elapsed >= .85 and not feet[0] and all(feet[1:]):
+                self.phase = 'done'
+                return 'shake'
+            if self.action == 'beg' and elapsed >= 1.2 and not any(feet[:2]) and all(feet[2:]):
+                self.phase = 'done'
+                return 'beg'
+        return None
 
     def update(self, state, action, now):
-        # Stars appear before motion and remain afterward. Start on actual motion.
-        if state == 'dance' and action != 'dance':
-            if action != 'prepare:dance':
-                self.dancing = False
-            return None
-        if action != 'dance':
-            self.dancing = False
+        if action != self.action:
+            self.activity(action,now)
         if state == 'fault' and self.previous is None:
             # Give the contact publisher time to start.
             if self.fault_since is None:
@@ -36,15 +72,21 @@ class Cues:
                 return None
         old = self.previous
         self.previous = state
-        if state == 'dance':
-            if self.dancing:
-                return None
-            self.dancing = True
-            return 'dance'
+        if state in ('shake','beg','jump'):
+            return None  # contact callbacks use actual foot transitions
+        if state in ('dance','rest'):
+            if (state,action) in (('dance','dance'),('rest','sit'),('rest','stand')) and self.phase == 'waiting':
+                self.phase = 'done'
+                return {'dance':'dance','sit':'rest','stand':'wake'}[action]
+            if state == 'rest' and action in ('idle','rest') and old != state and not self.stood:
+                return 'rest'  # display-only rest service
+            return None
         if state == old:
             return None
         if state == 'idle':
-            return 'wake' if old in (None,'rest','sleep') else None
+            wake = old in (None,'sleep') or (old == 'rest' and not self.stood)
+            self.stood = False
+            return 'wake' if wake else None
         if state in MOTION:
             if now-self.last_move.get(state,float('-inf')) < .45:
                 return None
@@ -59,6 +101,7 @@ def main():
     import rclpy
     from ament_index_python.packages import get_package_share_directory
     from std_msgs.msg import String
+    from pavlov_mini_msgs.msg import ContactDetection
 
     rclpy.init()
     node = rclpy.create_node('voice')
@@ -76,6 +119,12 @@ def main():
     def activity(msg):
         nonlocal action, action_at
         action, action_at = msg.data, time.monotonic()
+        cues.activity(action,action_at)
+
+    def contact(msg):
+        now = time.monotonic()
+        if now-last_face < .3:
+            play(cues.contact(msg.feet_stance,now))
 
     def expression(msg):
         nonlocal last_face, playing
@@ -85,11 +134,22 @@ def main():
         if playing == 'dance' and (active != 'dance' or msg.data != 'dance') and channel.get_busy():
             channel.fadeout(40)
             playing = None
+        play(cue)
+
+    def play(cue):
+        nonlocal playing
         if cue and channel and node.get_parameter('volume').value > 0:
             # Never queue outdated sounds behind a warning.
             if playing in ('fault','x') and channel.get_busy() and cue not in ('fault','x'):
                 return
-            channel.play(samples[cue])
+            if cue == 'landing' and playing == 'jump':
+                # Preserve the rising attack while the second channel hits the ground.
+                channel.fadeout(65)
+            else:
+                channel.stop()
+            if cue != 'landing':
+                touchdown.stop()
+            (touchdown if cue == 'landing' else channel).play(samples[cue])
             playing = cue
             events.publish(String(data=cue))
             node.get_logger().info('Playing '+cue)
@@ -101,23 +161,32 @@ def main():
         level = max(0.,min(1.,node.get_parameter('volume').value))
         if current != level:
             channel.set_volume(level)
+            touchdown.set_volume(level)
             current = level
         if playing and (not level or time.monotonic()-last_face > .8):
             channel.stop()
+            touchdown.stop()
             playing = None
-        if playing and not channel.get_busy():
+        if playing and not (channel.get_busy() or touchdown.get_busy()):
             node.get_logger().info('Finished '+playing)
             playing = None
 
     try:
         folder = Path(get_package_share_directory('bori_bringup'))/'audio'
-        pygame.mixer.init(frequency=48000,size=-16,channels=2,buffer=512)
+        pygame.mixer.init(frequency=48000,size=-16,channels=2,buffer=512,allowedchanges=0)
         for key, stem in CLIPS.items():
             samples[key] = pygame.mixer.Sound(str(folder/(stem+'.wav')))
+        # Original jump WAV: 240 ms lift, 140 ms silence, 150 ms landing.
+        # Mixer data is 48 kHz, signed 16-bit stereo (four bytes per frame).
+        raw = samples['jump'].get_raw()
+        samples['jump'] = pygame.mixer.Sound(buffer=raw[:11520*4])
+        samples['landing'] = pygame.mixer.Sound(buffer=raw[18240*4:])
         channel = pygame.mixer.Channel(0)
+        touchdown = pygame.mixer.Channel(1)
         monitor()
         node.get_logger().info(f'Loaded {len(samples)} voice clips on {pygame.mixer.get_init()}')
         node.create_subscription(String,'action',activity,1)
+        node.create_subscription(ContactDetection,'contact_detection',contact,10)
         node.create_subscription(String,'expression',expression,1)
         node.create_timer(.05,monitor)
         rclpy.spin(node)
