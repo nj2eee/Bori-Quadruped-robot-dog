@@ -16,6 +16,19 @@ def start(context):
     urdf = PathJoinSubstitution([FindPackageShare('pavlov_mini_description'),
                                  'urdf', 'pavlov_mini.urdf'])
     nodes = []
+    face = arg('face_port')
+    preview = arg('face_preview') == 'true'
+    if face and mode == 'sim':
+        raise ValueError('Use face_preview for simulation')
+    if face:
+        from os.path import realpath
+        if realpath(face) == realpath(arg('port')):
+            raise ValueError('The Black Pill and Teensy require separate ports')
+    if preview or face:
+        nodes.append(Node(package='bori_bringup', executable='face.py',
+                          namespace=namespace, output='screen',
+                          parameters=[{'preview': preview,
+                                       'face_port': ParameterValue(face, value_type=str)}]))
     camera_config = arg('camera_calibration')
     assisted = bool(camera_config)
     if assisted:
@@ -62,6 +75,8 @@ def generate_launch_description():
         DeclareLaunchArgument('python', default_value='python3'),
         DeclareLaunchArgument('camera', default_value='/dev/video0'),
         DeclareLaunchArgument('camera_calibration', default_value=''),
+        DeclareLaunchArgument('face_port', default_value=''),
+        DeclareLaunchArgument('face_preview', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('port', default_value='/dev/ttyACM0'),
         DeclareLaunchArgument('calibration', default_value=''),
         OpaqueFunction(function=start)])

@@ -32,11 +32,11 @@ case "$1" in
         fi
         if [[ "$1" = course ]]; then
             export ROS_DOMAIN_ID="${BORI_COURSE_DOMAIN:-91}" BORI_KEYS=1 BORI_COURSE=1
-            exec ros2 launch bori_bringup bori.launch.py mode:=sim gui:=true python:="$py"
+            exec ros2 launch bori_bringup bori.launch.py mode:=sim gui:=true face_preview:="${BORI_FACE_PREVIEW:-true}" python:="$py"
         fi
         if [[ "$1" = pilot ]]; then
             export ROS_DOMAIN_ID="${BORI_PILOT_DOMAIN:-90}" BORI_KEYS=1
-            exec ros2 launch bori_bringup bori.launch.py mode:=sim gui:=true python:="$py"
+            exec ros2 launch bori_bringup bori.launch.py mode:=sim gui:=true face_preview:="${BORI_FACE_PREVIEW:-true}" python:="$py"
         fi
         if [[ "$1" = drive ]]; then
             export ROS_DOMAIN_ID="${BORI_DRIVE_DOMAIN:-89}"

@@ -1,0 +1,65 @@
+// SSD1306 vertical page layout. Also built as the ROS preview library.
+#include <stdint.h>
+#include <math.h>
+#include <string.h>
+
+static bool star(int x, int y) {
+    static const int vx[] = {0,8,29,13,18,0,-18,-13,-29,-8};
+    static const int vy[] = {-30,-10,-9,5,26,15,26,5,-9,-10};
+    bool inside = false;
+    for (int i=0,j=9; i<10; j=i++) {
+        if ((vy[i]>y)!=(vy[j]>y) &&
+            x < vx[i]+(vx[j]-vx[i])*(y-vy[i])/(vy[j]-vy[i]))
+            inside = !inside;
+    }
+    return inside;
+}
+
+extern "C" void draw_eye(uint8_t *out, const char *name, int right, uint32_t ms) {
+    memset(out,0,1024);
+    const float phase = ms * .0062831853f;
+    const int beat = int(3*sinf(phase*2));
+    const int gaze = !strcmp(name,"left") ? -23 : !strcmp(name,"right") ? 23 :
+                     int(5*sinf(phase*.28f));
+    const bool blink = (ms%4230 > 4060 || ms%7310 > 7170);
+    const int side = right ? -1 : 1;
+    const char mode = name[0]; // distinct first letters except run/rest and sleep/shake
+    const bool hearts = !strcmp(name,"rest"), wink = !strcmp(name,"shake");
+    const bool run = !strcmp(name,"run"), sleep = !strcmp(name,"sleep");
+    const bool happy = !strcmp(name,"walk") || wink;
+    const int radius = 22 + beat;
+    const int tilt = int(5*sinf(phase*2));
+    for (int py=0; py<64; ++py) for (int px=0; px<128; ++px) {
+        int x=px-64, y=py-32;
+        bool lit=false;
+        if (hearts) {
+            int a=abs(x)-radius/2, b=y+radius/3;
+            lit = a*a+b*b <= radius*radius/2 ||
+                  (y>=-radius/3 && abs(x)+y<=radius && abs(x)<=radius+radius/5);
+        } else if (mode=='x') {
+            lit = abs(abs(x)-abs(y))<=6 && abs(x)<=24 && abs(y)<=24;
+        } else if (mode=='d') {
+            lit = star(x+side*y*tilt/20,y-beat/2);
+        } else if (mode=='f') {
+            lit = (abs(x)<=5 && y>=-25 && y<10) || x*x+(y-21)*(y-21)<36;
+        } else if (mode=='j') {
+            int r=x*x+y*y;
+            lit = (r<810 && r>459) || r<70;
+        } else if (sleep || (wink && !right) || blink) {
+            lit = abs(x)<31 && abs(y-9+x*x/94)<=3;
+        } else if (happy) {
+            lit = abs(x)<30 && abs(y+9-x*x/48-beat)<=5;
+        } else {
+            x-=gaze;
+            int r=x*x+y*y;
+            if (mode=='b') {
+                lit = r<830 && (r>600 || (x+8)*(x+8)+(y+9)*(y+9)<75 ||
+                      (x-8)*(x-8)+(y-6)*(y-6)<24);
+            } else {
+                lit = r<680 && (x+8)*(x+8)+(y+10)*(y+10)>43;
+                if (run) lit &= y>side*x/2-9;
+            }
+        }
+        if (lit) out[(py/8)*128+px] |= uint8_t(1u<<(py%8));
+    }
+}

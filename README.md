@@ -2,6 +2,12 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## Dual OLED eyes
+
+After rebuilding, `./tools/bori pilot` and `./tools/bori course` open a companion preview using the same eye renderer as the Black Pill. Click the PyBullet window and tap **T** for hearts or **M** for stars while standing still. X eyes indicate half a second with all four feet clear. See [wiring, build, USB and tests](firmware/bori_face/README.md).
+
+![BORI dual OLED expressions rendered from firmware](docs/bori-eyes.gif)
+
 ## Bori Live on macOS
 
 [Build and run the HP Webcam 1300 preview](tools/hp_mac/README.md) directly on a Mac. Click the detection button or press **D** to pause or resume OpenCV while the camera stays live. This preview runs locally and has no connection to the ROS 2 gait controller.
