@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
     if (sim) {
         posture = node->create_subscription<std_msgs::msg::String>(prefix+"action", 1,
             [&](std_msgs::msg::String::ConstSharedPtr state) {
-                bool next = state->data == "sit";
+                bool next = state->data == "sit" || state->data == "prepare:stand";
                 if (low != next) request = Twist{};
                 low = next;
             });

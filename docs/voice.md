@@ -28,16 +28,24 @@ ros2 topic echo /bori_sim/audio_event
 | Trigger | Sound |
 |---|---|
 | Startup or waking from sleep | Wake on entry to idle |
-| T | Rest as lowering starts, wake as standing begins |
+| T | Rest or wake at the start of the one-second sit or stand preview |
 | H | Front-left paw clears the ground while the other three support BORI, from 0.85 s into the action |
-| B | Both front paws clear the floor with both back paws down, from 1.2 s into the action |
+| B | 0.268 s into preparation, about 0.73 s before motion (2 s earlier than the previous measured lift) |
 | J | Rising cue when all paws leave the floor, landing cue on first renewed foot contact |
-| M | Six seconds of dance audio starting on the actual dance action |
+| M | Six seconds of dance audio starting one second before motion, ending one second before the dance finishes |
 | Walking, running or turning | Short chirp on entry, with separate left and right sweeps |
-| Sleep | Sleepy murmur |
+| Rest glance | Random coo, peep or trill, with a 14–30 s cooldown and no immediate repeats |
+| Sleep | One murmur at five minutes, then quiet |
+| Slope, stairs or bank | Worried chirp on entry |
 | X eyes or contact fault | Lift or fault alert |
 
-The voice node observes expression, action and contact_detection in the same namespace as the face. The eyes keep their one-second lead and hold. The motion cues ignore preparation and require fresh action messages. The jump file is split at load time, so landing follows measured airtime. If the expected paw transitions never occur, the contact cues stay silent. Dance uses the supplied 2668-Danceaudio-intro.mp3 converted to two three-second passes in a single 48 kHz mono PCM file. The other cues are synthesized effects. Both channels carry the same sound. Playback follows wall time so a slow simulator can finish its motion later than the clip. A transition can interrupt a previous cue. Contact warnings take priority and stale expression data stops playback. A seated beg may briefly show X eyes and trigger the lift cue when all four feet clear the floor.
+The voice node observes expression, action and contact_detection in the same namespace as the face. The eyes keep their one-second lead and hold. Earlier cues require a prepare message. Without a preview they fall back to the start of the action. The jump file is split at load time, so landing follows measured airtime. If the expected paw transitions never occur, the contact cues stay silent. Dance uses the supplied 2668-Danceaudio-intro.mp3 converted to two three-second passes in a single 48 kHz mono PCM file. The other cues are synthesized effects. Both channels carry the same sound. Playback follows wall time so a slow simulator can finish its motion later than the clip. A transition can interrupt a previous cue. Contact warnings take priority and stale expression data stops playback. A seated beg may briefly show X eyes and trigger the lift cue when all four feet clear the floor.
+
+## Watching at rest
+
+The existing calibrated HP observer compares successive small grayscale frames. It reports left or right movement on scene_motion and ignores broad lighting changes. It does not identify people or store images. During rest, movement can attract the gaze after three quiet seconds. Without input the first glance comes after 6–10 s, with 6–14 s between glances. The face returns to hearts after 1.2–2.2 s. In PyBullet only, a gradual hip adjustment of at most 0.045 radians follows the gaze while supported and stationary. These glances never send hardware joint targets.
+
+The face reads terrain classifications from the existing camera pipeline. In course mode, a simulation-only estimate uses the deck layout up to 60 cm ahead. This tests the reaction independently of camera accuracy. During sleep the Pi and body stay powered, and lift and fault warnings remain available.
 
 ## Raspberry Pi
 
@@ -51,6 +59,6 @@ Hardware mode also accepts audio and volume. Follow [commissioning](../firmware/
 
 ## Verification
 
-With pilot running and the second terminal sourced as above, leave BORI standing and release the keys. Run `python3 tools/check_face.py --audio` to exercise the simulated body and display and verify one audio event per cue, including separate takeoff and landing. The test compares the ROS dance start and playback event within 250 ms. It does not measure speaker latency.
+With pilot running and the second terminal sourced as above, leave BORI standing and release the keys. Run `python3 tools/check_face.py --audio` to exercise the simulated body and display and verify one audio event per cue, including separate takeoff and landing. The test checks early cues against action starts with 180 ms tolerance. Run `python3 tools/check_rest.py` in a fresh stationary pilot session to check a simulated glance and injected terrain events. Use `python3 tools/test_scene_motion.py` for synthetic camera frames. It does not measure speaker latency.
 
-To audition every sound without a robot, run `ros2 run bori_bringup voice.py --ros-args -r __ns:=/voice_test` and `python3 tools/check_voice.py` in separate sourced terminals on the same ROS domain. The test sends only simulated expression, action and foot-contact messages. Run `python3 -m unittest discover -s bori_bringup/test -p test_voice.py` to check assets and cue selection without playback.
+To audition the fixed cues without a robot, run `ros2 run bori_bringup voice.py --ros-args -r __ns:=/voice_test` and `python3 tools/check_voice.py` in separate sourced terminals on the same ROS domain. The test sends only simulated expression, action and foot-contact messages. Run `python3 -m unittest discover -s bori_bringup/test -p test_voice.py` to check assets and cue selection without playback.

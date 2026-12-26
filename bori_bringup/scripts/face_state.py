@@ -1,4 +1,7 @@
 """Expression priorities. Times are monotonic arrival times in seconds."""
+import random
+
+SLEEP_AFTER = 300.
 TRICKS = ('beg', 'dance', 'jump', 'shake')
 
 
@@ -8,6 +11,11 @@ class Face:
         self.contact_at = self.action_at = self.motion_at = float('-inf')
         self.idle_since = now
         self.air_since = None
+        self.resting = False
+        self.next_look = self.look_until = now
+        self.direction = None
+        self.motion_seen = float('-inf')
+        self.worry_until = now
         self.action = self.motion = 'idle'
         self.rest = False
         self.hold_until = now
@@ -34,6 +42,26 @@ class Face:
             self.hold_until = now
         self.action, self.action_at = name, now
 
+    def terrain(self, kind, now):
+        if kind in ('stairs','uphill','downhill','bank'):
+            self.worry_until = now + 1.
+
+    def watch(self, direction, now):
+        if direction in ('left','right'):
+            self.direction, self.motion_seen = direction, now
+
+    def resting_face(self, now):
+        if now < self.look_until:
+            return self.glance
+        noticed = now-self.motion_seen < .6
+        if now >= self.next_look or (noticed and now-self.look_until >= 3.):
+            side = self.direction if noticed else random.choice(('left','right'))
+            self.glance = 'look_' + side
+            self.look_until = now + random.uniform(1.2,2.2)
+            self.next_look = self.look_until + random.uniform(6.,14.)
+            return self.glance
+        return 'rest'
+
     def velocity(self, x, y, yaw, now):
         prior = self.motion if now-self.motion_at <= .35 else 'idle'
         self.motion_at = now
@@ -53,19 +81,28 @@ class Face:
         action = self.action if now-self.action_at <= .5 else 'idle'
         action = action.removeprefix('prepare:')
         motion = self.motion if now-self.motion_at <= .35 else 'idle'
-        if action != 'idle' or motion != 'idle' or self.rest or self.air_since is not None:
-            self.idle_since = now
+        resting = action in ('sit','rest') or (self.rest and action == 'idle')
+        if self.resting != resting or action not in ('idle','sit','rest') or motion != 'idle':
+            self.idle_since = self.look_until = now
+            self.next_look = now + random.uniform(6.,10.)
+        self.resting = resting
         if now-self.contact_at > self.timeout or action == 'fault':
             self.idle_since = now
             return 'fault'
         if self.air_since is not None and self.contact_at-self.air_since >= .5:
             return 'x'
+        if now-self.idle_since >= SLEEP_AFTER:
+            return 'sleep'
+        if now < self.worry_until:
+            return 'worried'
         if action in TRICKS:
             return action
         if motion != 'idle':
             return motion
-        if action in ('sit','rest','stand') or self.rest:
+        if resting:
+            return self.resting_face(now)
+        if action == 'stand':
             return 'rest'
         if action == 'idle' and now < self.hold_until:
             return self.held
-        return 'sleep' if now-self.idle_since > 60 else 'idle'
+        return 'idle'

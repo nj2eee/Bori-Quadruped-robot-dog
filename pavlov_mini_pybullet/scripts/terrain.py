@@ -26,6 +26,24 @@ def checkpoint(number):
     return [x,y,z+.17],q
 
 
+def course_view(pos, yaw):
+    """Synthetic face input only. Sample the course layout ahead of the nose."""
+    for distance in (.15,.30,.45,.60):
+        x = pos[0] + distance*math.cos(yaw)
+        y = pos[1] + distance*math.sin(yaw)
+        lane = round(-y/PITCH)
+        if not 0 <= lane < 5 or abs(y+lane*PITCH)>HALF_WIDTH:
+            continue
+        if lane == 4 and -.6 <= x <= 4.7:
+            return 'bank'
+        if lane in (2,3):
+            if .45 <= x <= 1.45 or 2.65 <= x <= 3.65:
+                return 'stairs'
+        elif .45 <= x <= 1.65 or 2.45 <= x <= 3.65:
+            return 'uphill' if (x < 2) == (math.cos(yaw)>0) else 'downhill'
+    return 'level'
+
+
 class Course:
     def __init__(self):
         self.surfaces = set()

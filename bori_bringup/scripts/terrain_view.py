@@ -98,3 +98,21 @@ class View:
         if np.ptp(grades)>4 or abs(grade)>22:
             return unknown
         return ('uphill' if grade>3 else 'downhill' if grade< -3 else 'level'), grade
+
+
+class SceneMotion:
+    """Coarse lateral motion for eyes only. Ignore frame-wide light changes."""
+    def __init__(self):
+        self.last = None
+
+    def observe(self, bgr):
+        small = cv2.resize(bgr,(80,60),interpolation=cv2.INTER_AREA)
+        gray = cv2.GaussianBlur(cv2.cvtColor(small,cv2.COLOR_BGR2GRAY),(5,5),0)
+        prev, self.last = self.last, gray
+        if prev is None:
+            return None
+        cols = np.nonzero(cv2.absdiff(gray,prev)>28)[1]
+        if not 45 <= len(cols) <= 1200:
+            return None
+        x = cols.mean()
+        return 'left' if x<32 else 'right' if x>48 else None

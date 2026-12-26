@@ -27,7 +27,7 @@ try:
     deadline = time.monotonic()+15
     while face.get_subscription_count()==0 and time.monotonic()<deadline:
         rclpy.spin_once(node,timeout_sec=.1)
-    names = ['idle','walk','run','left','right','shake','beg','jump','rest','sleep','x','fault']
+    names = ['idle','walk','run','left','right','shake','beg','jump','rest','sleep','worried','x','fault']
     for name in names:
         if name in ('shake','beg'):
             send(name,1.3,name)
@@ -39,14 +39,14 @@ try:
         else:
             send(name,1.1)
     send('dance',1,'prepare:dance')
-    assert 'dance' not in played
+    assert played.count('dance')==1
     send('dance',6.2,'dance')
     send('dance',1)
     send('idle',.5)
     print('Playback events:',played,flush=True)
     names.insert(names.index('jump')+1,'landing')
     assert played == ['wake']+names[1:]+['dance']
-    print('PASS: all 13 sounds once')
+    print('PASS: all 14 sounds once')
 finally:
     node.destroy_node()
     rclpy.try_shutdown()

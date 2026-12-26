@@ -19,13 +19,14 @@ extern "C" void draw_eye(uint8_t *out, const char *name, int right, uint32_t ms)
     memset(out,0,1024);
     const float phase = ms * .0062831853f;
     const int beat = int(3*sinf(phase*2));
-    const int gaze = !strcmp(name,"left") ? -23 : !strcmp(name,"right") ? 23 :
+    const int gaze = (!strcmp(name,"left") || !strcmp(name,"look_left")) ? -23 : (!strcmp(name,"right") || !strcmp(name,"look_right")) ? 23 :
                      int(5*sinf(phase*.28f));
     const bool blink = (ms%4230 > 4060 || ms%7310 > 7170);
     const int side = right ? -1 : 1;
     const char mode = name[0]; // distinct first letters except run/rest and sleep/shake
     const bool hearts = !strcmp(name,"rest"), shake = !strcmp(name,"shake");
     const bool run = !strcmp(name,"run"), sleep = !strcmp(name,"sleep");
+    const bool worried = !strcmp(name,"worried");
     const bool happy = !strcmp(name,"walk");
     const int radius = 22 + beat;
     const int tilt = int(5*sinf(phase*2));
@@ -38,6 +39,15 @@ extern "C" void draw_eye(uint8_t *out, const char *name, int right, uint32_t ms)
             int a=abs(x)-radius/2, b=y+radius/3;
             lit = a*a+b*b <= radius*radius/2 ||
                   (y>=-radius/3 && abs(x)+y<=radius && abs(x)<=radius+radius/5);
+        } else if (worried) {
+            // Raised inner brow, trembling pupil and a small glint.
+            int u=right ? 63-px : x;
+            int v=y-7, d=u-3-beat/2;
+            bool brow = abs(u)<28 && abs(y+20+u/3)<=2;
+            bool oval = u*u*4+v*v*3<1450;
+            bool pupil = d*d+(v-3)*(v-3)<94;
+            bool glint = (d+3)*(d+3)+v*v<9;
+            lit = brow || (oval && (!pupil || glint));
         } else if (mode=='x') {
             lit = abs(abs(x)-abs(y))<=6 && abs(x)<=24 && abs(y)<=24;
         } else if (mode=='d') {

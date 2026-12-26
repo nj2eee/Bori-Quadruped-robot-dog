@@ -2,13 +2,18 @@
 """ROS audio observer. No motor publishers or changes to system volume."""
 from pathlib import Path
 import time
+import random
 
 CLIPS = {
     'shake':'01-handshake', 'beg':'02-beg', 'jump':'03-jump',
     'dance':'04-dance', 'rest':'05-rest', 'x':'06-lifted',
     'sleep':'07-sleep', 'wake':'08-wake', 'walk':'09-walk',
-    'run':'10-run', 'left':'11-left', 'right':'12-right', 'fault':'13-fault'
+    'run':'10-run', 'left':'11-left', 'right':'12-right', 'fault':'13-fault',
+    'worried':'14-worried', 'coo':'15-coo', 'peep':'16-peep', 'trill':'17-trill'
 }
+# Relative to the one-second preparation. Beg used to sound at +1.268 s.
+EARLY = {'beg': ('beg','beg',.268), 'dance': ('dance','dance',0.),
+         'sit': ('rest','rest',0.), 'stand': ('rest','wake',0.)}
 MOTION = ('walk', 'run', 'left', 'right')
 
 
@@ -23,22 +28,37 @@ class Cues:
         self.action_at = float('-inf')
         self.phase = 'waiting'
         self.stood = False
+        self.next_chirp = 0.
+        self.last_chirp = None
 
     def activity(self, name, now):
         if name != self.action:
+            if self.action != 'prepare:'+name:
+                self.phase = 'waiting'
             self.action = name
-            self.phase = 'waiting'
             self.started = now
-            if name == 'sit':
+            if name in ('sit','prepare:sit'):
                 self.stood = False
-            elif name == 'stand':
+            elif name in ('stand','prepare:stand'):
                 self.stood = True
         self.action_at = now
+
+    def early(self, now):
+        name = self.action.removeprefix('prepare:')
+        if name not in EARLY or self.phase != 'waiting' or now-self.action_at > .5:
+            return None
+        face, cue, delay = EARLY[name]
+        if self.previous != face:
+            return None
+        if self.action.startswith('prepare:') and now-self.started < delay:
+            return None
+        self.phase = 'done'
+        return cue
 
     def contact(self, feet, now):
         if len(feet) != 4 or now-self.action_at > .5:
             return None
-        if self.previous in ('fault','x'):
+        if self.previous in ('fault','x','worried'):
             return None
         if self.action == 'jump':
             # Require support first. Only the first flight and touchdown count.
@@ -56,9 +76,6 @@ class Cues:
             if self.action == 'shake' and elapsed >= .85 and not feet[0] and all(feet[1:]):
                 self.phase = 'done'
                 return 'shake'
-            if self.action == 'beg' and elapsed >= 1.2 and not any(feet[:2]) and all(feet[2:]):
-                self.phase = 'done'
-                return 'beg'
         return None
 
     def update(self, state, action, now):
@@ -72,15 +89,19 @@ class Cues:
                 return None
         old = self.previous
         self.previous = state
-        if state in ('shake','beg','jump'):
-            return None  # contact callbacks use actual foot transitions
-        if state in ('dance','rest'):
-            if (state,action) in (('dance','dance'),('rest','sit'),('rest','stand')) and self.phase == 'waiting':
-                self.phase = 'done'
-                return {'dance':'dance','sit':'rest','stand':'wake'}[action]
-            if state == 'rest' and action in ('idle','rest') and old != state and not self.stood:
-                return 'rest'  # display-only rest service
+        if state in ('look_left','look_right'):
+            if state != old and now >= self.next_chirp:
+                self.next_chirp = now + random.uniform(14.,30.)
+                self.last_chirp = random.choice([s for s in ('peep','coo','trill') if s != self.last_chirp])
+                return self.last_chirp
             return None
+        if state in ('beg','dance','rest'):
+            cue = self.early(now)
+            if state == 'rest' and action in ('idle','rest') and old not in ('rest','look_left','look_right','worried','x') and not self.stood:
+                return 'rest'
+            return cue
+        if state in ('shake','jump'):
+            return None  # contact callbacks use actual foot transitions
         if state == old:
             return None
         if state == 'idle':
@@ -131,7 +152,7 @@ def main():
         last_face = time.monotonic()
         active = action if last_face-action_at < .5 else 'idle'
         cue = cues.update(msg.data,active,last_face)
-        if playing == 'dance' and (active != 'dance' or msg.data != 'dance') and channel.get_busy():
+        if playing == 'dance' and (active not in ('prepare:dance','dance') or msg.data != 'dance') and channel.get_busy():
             channel.fadeout(40)
             playing = None
         play(cue)
@@ -158,6 +179,9 @@ def main():
         nonlocal playing, current
         if not channel:
             return
+        now = time.monotonic()
+        if now-last_face < .3:
+            play(cues.early(now))
         level = max(0.,min(1.,node.get_parameter('volume').value))
         if current != level:
             channel.set_volume(level)
@@ -188,7 +212,7 @@ def main():
         node.create_subscription(String,'action',activity,1)
         node.create_subscription(ContactDetection,'contact_detection',contact,10)
         node.create_subscription(String,'expression',expression,1)
-        node.create_timer(.05,monitor)
+        node.create_timer(.01,monitor)
         rclpy.spin(node)
     except (pygame.error,OSError) as error:
         node.get_logger().error(f'Audio unavailable: {error}')

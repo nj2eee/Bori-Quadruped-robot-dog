@@ -9,7 +9,7 @@ from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
-from pavlov_mini_msgs.msg import ContactDetection
+from pavlov_mini_msgs.msg import ContactDetection, Terrain
 from face_state import Face
 
 
@@ -55,6 +55,10 @@ class FaceNode(Node):
             lambda m:self.state.contact(m.feet_stance,time.monotonic()),1)
         self.create_subscription(String,'action',
             lambda m:self.state.activity(m.data,time.monotonic()),1)
+        self.create_subscription(String,'scene_motion',
+            lambda m:self.state.watch(m.data,time.monotonic()),1)
+        self.create_subscription(Terrain,'terrain',
+            lambda m:self.state.terrain(m.kind,time.monotonic()),1)
         self.create_subscription(Twist,'vel_cmd',self.velocity,1)
         self.create_service(SetBool,'face_rest',self.rest)
         self.create_timer(.05,self.update)

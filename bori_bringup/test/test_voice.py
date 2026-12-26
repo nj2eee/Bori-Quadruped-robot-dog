@@ -20,8 +20,8 @@ class VoiceTest(unittest.TestCase):
     def test_dance_window(self):
         c = Cues()
         for offset in (0,8):
-            self.assertIsNone(c.update('dance','prepare:dance',offset))
-            self.assertEqual(c.update('dance','dance',offset+1),'dance')
+            self.assertEqual(c.update('dance','prepare:dance',offset),'dance')
+            self.assertIsNone(c.update('dance','dance',offset+1))
             self.assertIsNone(c.update('dance','dance',offset+4))
             self.assertIsNone(c.update('dance','idle',offset+7))
 
@@ -36,13 +36,39 @@ class VoiceTest(unittest.TestCase):
 
     def test_contact_timing(self):
         c = Cues()
-        for name,feet,delay in [('shake',[0,1,1,1],.95),('beg',[0,0,1,1],1.4)]:
+        for name,feet,delay in [('shake',[0,1,1,1],.95)]:
             self.assertIsNone(c.update(name,'prepare:'+name,0))
             self.assertIsNone(c.update(name,name,1))
             self.assertIsNone(c.contact(feet,1.1))
             c.activity(name,1+delay)
             self.assertEqual(c.contact(feet,1+delay),name)
             self.assertIsNone(c.contact(feet,1.01+delay))
+
+    def test_beg_lead(self):
+        c = Cues()
+        self.assertIsNone(c.update('beg','prepare:beg',0))
+        self.assertIsNone(c.early(.267))
+        self.assertEqual(c.early(.268),'beg')
+        self.assertIsNone(c.update('beg','beg',1))
+        self.assertIsNone(c.contact([0,0,1,1],1.3))
+        self.assertIsNone(c.update('beg','idle',6))
+
+    def test_worry_and_lift(self):
+        c = Cues()
+        self.assertEqual(c.update('worried','idle',0),'worried')
+        self.assertIsNone(c.update('worried','idle',1))
+        self.assertEqual(c.update('x','idle',2),'x')
+
+    def test_rest_chatter(self):
+        c = Cues()
+        first = c.update('look_left','sit',10)
+        self.assertIn(first,('coo','trill','peep'))
+        self.assertIsNone(c.update('rest','sit',12))
+        self.assertIsNone(c.update('look_right','sit',19))
+        self.assertIsNone(c.update('rest','sit',22))
+        self.assertNotEqual(first,c.update('look_left','sit',45))
+        self.assertEqual(c.update('sleep','sit',300),'sleep')
+        self.assertIsNone(c.update('sleep','sit',330))
 
     def test_jump_edges(self):
         c = Cues()
@@ -60,10 +86,11 @@ class VoiceTest(unittest.TestCase):
 
     def test_rest_edges(self):
         c = Cues()
-        self.assertIsNone(c.update('rest','prepare:sit',0))
-        self.assertEqual(c.update('rest','sit',1),'rest')
+        self.assertEqual(c.update('rest','prepare:sit',0),'rest')
+        self.assertIsNone(c.update('rest','sit',1))
         self.assertIsNone(c.update('rest','sit',2))
-        self.assertEqual(c.update('rest','stand',3),'wake')
+        self.assertEqual(c.update('rest','prepare:stand',2.1),'wake')
+        self.assertIsNone(c.update('rest','stand',3))
         self.assertIsNone(c.update('rest','idle',4))
         self.assertIsNone(c.update('idle','idle',5))
 

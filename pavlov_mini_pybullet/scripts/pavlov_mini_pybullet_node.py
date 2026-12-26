@@ -10,7 +10,7 @@ import pybullet as pb
 import pybullet_data
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from pavlov_mini_msgs.msg import ContactDetection
+from pavlov_mini_msgs.msg import ContactDetection, Terrain
 from rclpy.node import Node
 from geometry_msgs.msg import PoseStamped, Twist
 from pavlov_mini_msgs.srv import SetGait
@@ -20,7 +20,7 @@ from sensor_msgs.msg import Joy, Imu, JointState, LaserScan
 from bori_modes import velocity
 from ds3218 import Actuators
 from terrain_gait import TerrainGait
-from terrain import TiltBoard, Course, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
+from terrain import TiltBoard, Course, course_view, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
 from skills_sim import targets, DURATION, SIT_TIME
 from std_msgs.msg import String
 from pavlov_mini_sim import PavlovMiniSim
@@ -78,6 +78,7 @@ class PavlovMiniPybullet(Node):
         if self.drive and os.getenv('BORI_COURSE') == '1':
             pb.configureDebugVisualizer(pb.COV_ENABLE_RENDERING,0)
             self.course = Course()
+            self.view_pub = self.create_publisher(Terrain,'/bori_sim/terrain',1)
             pb.configureDebugVisualizer(pb.COV_ENABLE_RENDERING,1)
             self.sim.supports.update(self.course.surfaces)
             self.station = 1
@@ -88,6 +89,9 @@ class PavlovMiniPybullet(Node):
         self.motors = None
         self.action = ''
         self.face_preview = self.declare_parameter('face_preview',False).value
+        self.glance = 0.
+        self.glance_until = 0.
+        self.lean = 0.
         self.idle_since = 0
         self.last_contact = [-100]*4
         if robot_name == 'bori_sim':
@@ -96,6 +100,7 @@ class PavlovMiniPybullet(Node):
                 self.declare_parameter('mass_kg',2.5).value,
                 self.declare_parameter('balance',True).value)
             self.create_service(SetGait,'/bori_sim/trick',self.trick)
+            self.create_subscription(String,'/bori_sim/expression',self.look_at,1)
             self.status = self.create_publisher(String,'/bori_sim/action',1)
             self.create_subscription(Twist,'/bori_sim/vel_cmd',self.intent,1)
             self.turn_until = 0
@@ -219,6 +224,10 @@ class PavlovMiniPybullet(Node):
         if msg.linear.x or msg.linear.y or msg.angular.z:
             self.idle_since = self.tick
 
+    def look_at(self, msg):
+        self.glance = {'look_left':-1.,'look_right':1.}.get(msg.data,0.)
+        self.glance_until = time.monotonic()+.2
+
     def supported(self):
         angles = pb.getEulerFromQuaternion(pb.getBasePositionAndOrientation(self.sim.robot)[1])
         return self.tick-min(self.last_contact) <= 24 and max(map(abs,angles[:2])) <= .12
@@ -232,8 +241,13 @@ class PavlovMiniPybullet(Node):
             res.info = 'Balance test only'
         elif name == 'stand':
             if self.action == 'sit' and self.tick-self.start_tick >= SIT_TIME*240:
-                self.action = 'stand'
-                self.start_tick = self.tick
+                if self.face_preview:
+                    self.action = 'prepare:stand'
+                    self.status.publish(String(data=self.action))
+                    self.begin_at = time.monotonic()+1.
+                else:
+                    self.action = 'stand'
+                    self.start_tick = self.tick
                 res.result = True
                 res.info = 'stand'
             else:
@@ -438,11 +452,12 @@ class PavlovMiniPybullet(Node):
                 command = self.twist.joints(self.motors)
             if self.action.startswith('prepare:') and time.monotonic() >= self.begin_at:
                 # Recheck stance after the preview, before moving any joints.
-                if self.supported() and self.tick-self.idle_since >= 144:
+                rising = self.action == 'prepare:stand'
+                if self.supported() and (rising or self.tick-self.idle_since >= 144):
                     self.action = self.action.removeprefix('prepare:')
                     self.start_tick = self.tick
                 else:
-                    self.action = ''
+                    self.action = 'sit' if rising else ''
                     self.get_logger().warning('Cancelled emote: stance changed during preview')
                 self.status.publish(String(data=self.action or 'idle'))
             if self.action and not self.action.startswith('prepare:'):
@@ -460,6 +475,17 @@ class PavlovMiniPybullet(Node):
                 enabled = (self.station != 11 and self.tick >= self.reset_until
                            and now < min(self.motion_until,self.walk_until))
                 command = self.adaptive.step(*(self.motion if enabled else (0.,0.,0.)))
+            # Simulation only. Keep the paws planted and leave crawling to the gait.
+            if self.action == 'sit' and elapsed >= SIT_TIME:
+                watching = (self.glance and time.monotonic()<self.glance_until and
+                            not getattr(self,'driving',False) and self.supported())
+                goal = .045*self.glance if watching else 0.
+                self.lean += max(-.0005,min(.0005,goal-self.lean))
+                command = list(command)
+                for hip,_,_ in self.motors.joints.values():
+                    command[hip] += self.lean
+            else:
+                self.lean = 0.
             self.motors.step(command,self.action.startswith('prepare:') or self.action in ('','sit','stand'))
             if self.tick%12 == 0:
                 self.status.publish(String(data=self.action or 'idle'))
@@ -480,6 +506,13 @@ class PavlovMiniPybullet(Node):
             if touching:
                 self.last_contact[i] = self.tick
         self.contact_pub.publish(self.contact_msg)
+        if self.course and self.tick % 24 == 0:
+            pos, q = pb.getBasePositionAndOrientation(self.sim.robot)
+            view = Terrain()
+            view.header.frame_id = 'simulated_course'
+            view.header.stamp = now
+            view.kind = 'level' if self.station == 11 else course_view(pos,pb.getEulerFromQuaternion(q)[2])
+            self.view_pub.publish(view)
         position, _, orientation, angular_velocity, acceleration, _ = self.sim.getRobotState()
         imu = Imu()
         imu.header.stamp = now

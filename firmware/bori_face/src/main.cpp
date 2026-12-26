@@ -32,7 +32,7 @@ struct Screen {
 };
 Screen eyes[]={{leftBus,0},{rightBus,0}};
 const char *states[]={"idle","left","right","walk","run","sleep","rest","shake",
-                      "beg","jump","dance","x","fault"};
+                      "beg","jump","dance","x","fault","worried","look_left","look_right"};
 const char *state="fault";
 uint32_t lastRx, lastFrame, lastProbe;
 void setup() {

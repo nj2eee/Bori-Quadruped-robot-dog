@@ -65,6 +65,25 @@ class FaceTest(unittest.TestCase):
             f.velocity(0,0,0,t)
             self.assertEqual(f.select(t),'walk' if t < 1.1 else 'idle')
 
+    def test_terrain(self):
+        for kind in ('stairs','uphill','downhill','bank'):
+            f = Face(0)
+            f.contact([True]*4,0)
+            f.terrain('level',0)
+            self.assertEqual(f.select(0),'idle')
+            f.terrain(kind,.1)
+            self.assertEqual(f.select(.1),'worried')
+            for t in (.2,.4,.6,.8):
+                f.contact([False]*4,t)
+            self.assertEqual(f.select(.8),'x')
+            f.contact([True]*4,.9)
+            self.assertEqual(f.select(.9),'worried')
+            f.terrain('unknown',1)
+            f.contact([True]*4,1.2)
+            self.assertEqual(f.select(1.2),'idle')
+            f.terrain(kind,2)
+            self.assertEqual(f.select(2),'fault')
+
     def test_activity(self):
         f = Face(0)
         for i,name in enumerate(('left','right','walk','run')):
@@ -77,4 +96,35 @@ class FaceTest(unittest.TestCase):
         f.contact([True]*4,4)
         self.assertEqual(f.select(4),'idle')
         f.contact([True]*4,65)
-        self.assertEqual(f.select(65),'sleep')
+        self.assertEqual(f.select(65),'idle')
+        f.contact([True]*4,305)
+        self.assertEqual(f.select(305),'sleep')
+
+    def test_rest_sleep_and_wake(self):
+        f = Face(0)
+        for i in range(3001):
+            t = i/10
+            f.contact([True]*4,t)
+            f.activity('sit',t)
+            f.watch('right',t)
+            status = f.select(t)
+            if i==30:
+                self.assertEqual(status,'look_right')
+            if i<3000:
+                self.assertNotEqual(status,'sleep')
+        self.assertEqual(status,'sleep')
+        f.velocity(.1,0,0,300.1)
+        self.assertEqual(f.select(300.1),'walk')
+        f.activity('prepare:stand',301)
+        f.contact([True]*4,301)
+        self.assertEqual(f.select(301),'rest')
+
+    def test_rest_glance(self):
+        f = Face(0)
+        f.rest = True
+        f.contact([True]*4,0)
+        self.assertEqual(f.select(0),'rest')
+        f.contact([True]*4,11)
+        self.assertIn(f.select(11),('look_left','look_right'))
+        f.contact([True]*4,14)
+        self.assertEqual(f.select(14),'rest')

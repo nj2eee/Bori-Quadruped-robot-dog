@@ -8,7 +8,8 @@ import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Imu
 from pavlov_mini_msgs.msg import Terrain
-from terrain_view import View, attitude
+from terrain_view import View, attitude, SceneMotion
+from std_msgs.msg import String
 
 
 class Observer(Node):
@@ -19,6 +20,8 @@ class Observer(Node):
         self.samples = deque(maxlen=32)
         self.create_subscription(Imu,'imu_data',self.sample,10)
         self.output = self.create_publisher(Terrain,'terrain',1)
+        self.scene = SceneMotion()
+        self.motion = self.create_publisher(String,'scene_motion',1)
         self.last_frame = None
         self.frames = deque(maxlen=1)
         self.finished = Event()
@@ -75,6 +78,9 @@ class Observer(Node):
             if 0 <= (now-stamp).nanoseconds < 150_000_000 and abs(t-stamp.nanoseconds)<50_000_000:
                 msg.header.stamp = stamp.to_msg()
                 msg.kind,msg.grade_deg = self.view.analyze(frame,*angles)
+                direction = self.scene.observe(frame)
+                if direction:
+                    self.motion.publish(String(data=direction))
             else:
                 self.view.count = 0
         else:

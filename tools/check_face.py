@@ -27,15 +27,15 @@ def check_audio(name):
         t0 = next(t for state,t in actions if state==action)
         delay = matches[0]-t0
         print(name,'offset (s)',round(delay,3),flush=True)
-        assert delay >= {'shake':.75,'beg':1.1,'jump':.5}.get(name,-.1)
+        expected = {'beg':-.732,'dance':-1.,'rest':-1.,'wake':-1.}
+        if name in expected:
+            assert abs(delay-expected[name]) < .18,(name,delay)
+        else:
+            assert delay >= {'shake':.75,'jump':.5}[name]
     if name=='jump':
         landings = [t for sound,t in audio if sound=='landing']
         assert len(landings)==1 and 0<landings[0]-matches[0]<.5,audio
         print('Touchdown after takeoff (s)',round(landings[0]-matches[0],3),flush=True)
-    if name=='dance':
-        start = next(t for state,t in actions if state=='dance')
-        assert abs(matches[0]-start)<.25,(start,matches)
-        print('Dance audio offset (s)',round(matches[0]-start,3),flush=True)
     print('Audio confirmed',name,flush=True)
 
 node.create_subscription(String,'expression',lambda m:events.append(m.data),5)
