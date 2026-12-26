@@ -2,6 +2,49 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## Offline voice control in PyBullet
+
+Forward the HP Webcam 1300 USB device to Ubuntu in UTM. Run these setup steps once
+from the built Lyrical workspace with its existing simulation virtual environment.
+The [small English Vosk model](https://alphacephei.com/vosk/models) stays on the guest.
+
+```bash
+sudo apt install alsa-utils curl unzip
+.venv/bin/python -m pip install vosk==0.3.45
+dir="$HOME/.local/share/bori"
+mkdir -p "$dir"
+curl -fL https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip -o "$dir/vosk.zip"
+echo "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498  $dir/vosk.zip" | sha256sum -c - && unzip -qn "$dir/vosk.zip" -d "$dir"
+./tools/bori build --packages-select bori_bringup pavlov_mini_pybullet
+```
+
+Start **one** simulator with `./tools/bori listen`. This enables the dual-eye preview,
+sound effects and local 16 kHz mono capture. The default ALSA input is
+`plughw:CARD=H1300,DEV=0`. Check `arecord -l` and set `BORI_MIC` if the card ID differs.
+No audio is saved or uploaded. Logs contain accepted command names. Stop the launch
+with Ctrl+C, or use `systemctl --user stop bori-keyboard` for the UTM demo service.
+Use `./tools/bori pilot` to drive without the microphone.
+
+Say **Hey BORI, sit down** in one phrase, or say **Hey BORI**, wait for the large
+eyes and chirp, then finish one command within five seconds. Speak clearly
+and leave a pause between commands. This is a limited English vocabulary.
+
+| Phrase | Behavior |
+| --- | --- |
+| Stop (no wake needed) | Stop walking or tracking and cancel pending poses. An emote already underway finishes. |
+| Stand up / wake up | Rise from the seated position. |
+| Sit / sit down / go to sleep | Sit on four legs. Sleep also closes the eyes. |
+| Come forward / turn left / turn right | Move for up to 1.6 seconds from a steady standing pose. |
+| Shake hands / beg / dance | Perform the existing emote from standing. |
+| Find the ball / leave the ball | Start or cancel yellow ball tracking in the simulated camera. |
+| Good boy | Hearts and a trill. |
+
+Movement keys override spoken driving. Space stops driving. The microphone
+heartbeat expires after 1.5 seconds without updates, cancelling voice-driven
+walking and tracking. The listener restarts after a capture failure and requires a fresh wake phrase. Use the keyboard if speech is missed. Recognition can
+misfire in noise. Voice is confined to the simulation and is not an emergency stop.
+The hardware launch does not enable voice or send speech commands to servos.
+
 ## Yellow ball tracking
 
 [Watch the two PyBullet trials](docs/ball-tracking.mp4) · [Compare the robot and camera views](docs/ball-tracking.png)

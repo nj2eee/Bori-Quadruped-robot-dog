@@ -16,6 +16,36 @@ from ament_index_python.packages import get_package_share_directory
 
 
 class Modes(unittest.TestCase):
+    def test_speech_timeout(self):
+        node = SimpleNamespace(ball=None, action='', driving=False, blocked=False,
+                               started=True, supported=lambda: True, mic_until=0.,
+                               spoken=None, voice_ball=False, get_logger=Mock(),
+                               vel=Mock(), status=Mock(), feedback=Mock())
+        node.set_tracking = lambda enabled: PavlovMiniPybullet.set_tracking(node,enabled)
+        def send(command):
+            PavlovMiniPybullet.speech(node, SimpleNamespace(data=command))
+        with patch('pavlov_mini_pybullet_node.time.monotonic',return_value=5.) as clock:
+            send('forward')
+            self.assertIsNone(node.spoken)
+            send('pulse')
+            send('forward')
+            self.assertEqual(node.spoken, (6.6,1,0))
+            send('offline')
+            self.assertIsNone(node.spoken)
+            self.assertEqual(node.vel.publish.call_args.args[0].linear.x,0.)
+            node.ball = Mock(active=True)
+            node.voice_ball = True
+            send('offline')
+            node.ball.stop.assert_called_once()
+            self.assertFalse(node.voice_ball)
+            node.action = 'prepare:stand'
+            send('stop')
+            self.assertEqual(node.action,'sit')
+            send('pulse')
+            clock.return_value = 7.
+            send('dance')
+            self.assertEqual(node.action,'sit')
+
     def test_paw_stand(self):
         def gesture(raised, duration=72, driving=False, level=True):
             node = SimpleNamespace(action='sit', tick=480, start_tick=0,

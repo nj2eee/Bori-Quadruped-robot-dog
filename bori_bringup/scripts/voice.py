@@ -106,6 +106,8 @@ class Cues:
             return None  # contact callbacks use actual foot transitions
         if state == old:
             return None
+        if state in ('listening', 'happy'):
+            return 'peep' if state == 'listening' else 'trill'
         if state == 'idle':
             wake = old in (None,'sleep') or (old == 'rest' and not self.stood)
             self.stood = False

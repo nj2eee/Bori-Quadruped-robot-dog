@@ -126,6 +126,12 @@ class PavlovMiniPybullet(Node):
                     pb.resetDebugVisualizerCamera(.54,0,-78,[0,0,.12])
             if not self.course and not self.twist:
                 self.ball = None
+                self.spoken = None
+                self.voice_ball = False
+                self.mic_until = 0.
+                if os.getenv('BORI_SPEECH') == '1':
+                    self.feedback = self.create_publisher(String,'/bori_sim/speech_feedback',4)
+                    self.create_subscription(String,'/bori_sim/speech',self.speech,4)
                 self.demo_pending = os.getenv('BORI_BALL_DEMO') == '1'
                 self.create_service(SetBool,'/bori_sim/track_ball',self.track_service)
             self.keyboard = self.create_timer(.04, self.keys)
@@ -378,6 +384,7 @@ class PavlovMiniPybullet(Node):
 
     def set_tracking(self, enabled):
         if not enabled:
+            self.voice_ball = False
             if self.ball:
                 self.ball.stop()
             self.vel.publish(Twist())
@@ -414,6 +421,8 @@ class PavlovMiniPybullet(Node):
         manual = any(pressed(k) or ord(k) in down or ord(k.upper()) in down for k in ' wasdqethbjm') or any(
             events.get(k,0) & (pb.KEY_IS_DOWN | pb.KEY_WAS_TRIGGERED) for k in
             (pb.B3G_UP_ARROW,pb.B3G_DOWN_ARROW,pb.B3G_LEFT_ARROW,pb.B3G_RIGHT_ARROW))
+        if manual or pressed('l'):
+            self.spoken = None
         if active and (manual or self.action or pressed('l')):
             self.set_tracking(False)
             return
@@ -428,6 +437,56 @@ class PavlovMiniPybullet(Node):
             elif key in (ord('r'),ord('R')):
                 self.move_ball()
 
+    def speech(self, msg):
+        now = time.monotonic()
+        name = msg.data
+        if name == 'pulse':
+            self.mic_until = now + 1.5
+            return
+        if name == 'offline':
+            self.mic_until = 0.
+            if not (self.spoken or self.voice_ball):
+                return
+            name = 'stop'
+        if name == 'stop':
+            self.spoken = None
+            self.set_tracking(False)
+            self.blocked = True
+            if self.action.startswith('prepare:'):
+                self.action = 'sit' if self.action == 'prepare:stand' else ''
+                self.status.publish(String(data=self.action or 'idle'))
+        elif now >= self.mic_until:
+            return
+        elif name == 'leave':
+            if self.ball and self.ball.active:
+                self.set_tracking(False)
+        elif name == 'ball':
+            if not self.set_tracking(True):
+                return
+            self.voice_ball = True
+        elif name in ('listen','praise'):
+            self.rest_deadline = None
+        elif self.driving or (self.ball and self.ball.active):
+            name = 'Stop first'
+        elif name in ('forward','left','right'):
+            if self.action or self.blocked or not self.started or not self.supported():
+                name = 'Stand still first'
+            else:
+                self.spoken = (now + 1.6, int(name == 'forward'),
+                               int(name == 'left') - int(name == 'right'))
+        elif name in ('stand','sit','shake','dance','beg','sleep'):
+            if not (name == 'sleep' and self.action == 'sit'):
+                pose = 'sit' if name == 'sleep' else name
+                result = self.trick(SetGait.Request(gait_filename=pose),SetGait.Response())
+                if not result.result:
+                    name = result.info
+        else:
+            return
+        self.feedback.publish(String(data=name if name in ('listen','praise','sleep') else 'clear'))
+        self.notice = 'Voice: ' + name
+        self.notice_until = now + 2.
+        self.get_logger().info(self.notice)
+
     def keys(self):
         pos, quat = pb.getBasePositionAndOrientation(self.sim.robot)
         yaw = np.degrees(pb.getEulerFromQuaternion(quat)[2])
@@ -437,6 +496,8 @@ class PavlovMiniPybullet(Node):
             self.twist_keys(down,events)
             return
         if hasattr(self, 'ball'):
+            if (self.spoken or self.voice_ball) and time.monotonic() >= self.mic_until:
+                self.speech(String(data='offline'))
             if self.demo_pending and (events or self.tick>300):
                 self.demo_pending = False
                 if not events:
@@ -463,7 +524,14 @@ class PavlovMiniPybullet(Node):
         x = axis([ord('w'),pb.B3G_UP_ARROW],[ord('s'),pb.B3G_DOWN_ARROW])
         y = axis([ord('a')],[ord('d')])
         z = axis([ord('q'),pb.B3G_LEFT_ARROW],[ord('e'),pb.B3G_RIGHT_ARROW])
-        mode, target = velocity(x, y, z, pb.B3G_CONTROL in down, pb.B3G_SHIFT in down)
+        if getattr(self,'spoken',None):
+            until, forward, turn = self.spoken
+            if time.monotonic() >= until or self.action or tracking or x or y or z:
+                self.spoken = None
+            else:
+                x, z = forward, turn
+        mode, target = velocity(x, y, z, pb.B3G_CONTROL in down,
+                                pb.B3G_SHIFT in down and not getattr(self,'spoken',None))
         moving = bool(x or y or z) and self.action in ('','sit')
         if tracking:
             state, forward, turn, _ = self.ball.result

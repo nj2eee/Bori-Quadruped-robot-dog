@@ -1,4 +1,5 @@
 """Distinct topic trees keep simulation commands away from real servos."""
+import os
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -57,6 +58,10 @@ def start(context):
                                        'vision_balance': assisted}],
                           output='screen'))
     if mode == 'sim':
+        if os.getenv('BORI_SPEECH') == '1':
+            nodes.append(Node(package='bori_bringup', executable='speech.py',
+                              respawn=True, respawn_delay=3.,
+                              prefix=arg('python'), namespace=namespace, output='screen'))
         nodes.append(Node(package='pavlov_mini_pybullet', executable='pavlov_mini_pybullet_node.py',
                           prefix=arg('python'), output='screen',
                           parameters=[{'robot_name': namespace, 'use_gui': arg('gui') == 'true',

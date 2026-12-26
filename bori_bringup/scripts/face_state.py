@@ -7,7 +7,7 @@ TRICKS = ('beg', 'dance', 'jump', 'shake')
 
 def eye_pattern(state):
     # Reuse the installed Black Pill's static bars without sending a jump event to ROS.
-    return 'jump' if state == 'rest_dash' else state
+    return {'rest_dash':'jump', 'listening':'beg', 'happy':'rest'}.get(state, state)
 
 
 class Face:
@@ -25,6 +25,19 @@ class Face:
         self.rest = False
         self.hold_until = now
         self.held = 'idle'
+
+        self.reply_until = now
+        self.sleep_requested = False
+
+    def hear(self, event, now):
+        if event == 'pulse':
+            return
+        self.reply_until = now
+        self.sleep_requested = event == 'sleep'
+        if event in ('listen','praise'):
+            self.reply = 'listening' if event == 'listen' else 'happy'
+            self.reply_until = now + (5. if event == 'listen' else 1.5)
+            self.idle_since = now
 
     def contact(self, feet, now):
         if len(feet) != 4:
@@ -100,6 +113,12 @@ class Face:
             return 'fault'
         if self.air_since is not None and self.contact_at-self.air_since >= .5:
             return 'x'
+        if motion != 'idle' or action == 'stand':
+            self.sleep_requested = False
+        if now < self.reply_until and now >= self.worry_until and action not in TRICKS:
+            return self.reply
+        if self.sleep_requested and action == 'sit' and self.action == 'sit' and now >= self.worry_until:
+            return 'sleep'
         if now-self.idle_since >= SLEEP_AFTER:
             return 'sleep'
         if now < self.worry_until:

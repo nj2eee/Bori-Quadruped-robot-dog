@@ -50,6 +50,9 @@ class FaceNode(Node):
         self.link = None
         self.retry = 0
         self.previous = None
+        if self.get_namespace() == '/bori_sim':
+            self.create_subscription(String,'speech_feedback',
+                lambda m:self.state.hear(m.data,time.monotonic()),4)
         self.pub = self.create_publisher(String,'expression',1)
         self.create_subscription(ContactDetection,'contact_detection',
             lambda m:self.state.contact(m.feet_stance,time.monotonic()),1)
