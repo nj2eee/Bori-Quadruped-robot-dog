@@ -2,6 +2,10 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## Bori PWM controller PCB
+
+[KiCad 10 project, render, BOM and external wiring](hardware/bori_pwm/README.md) for the Teensy 4.0 and twelve DS3218 PRO servos. Both converters remain external. Revision A is a review prototype pending fuse selection and physical validation.
+
 ## Predictive bracing and automatic recovery
 
 ![BORI recovering in PyBullet after a lateral push](docs/bori-recovery.gif)
