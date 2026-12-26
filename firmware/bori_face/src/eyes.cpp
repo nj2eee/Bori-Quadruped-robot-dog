@@ -24,9 +24,9 @@ extern "C" void draw_eye(uint8_t *out, const char *name, int right, uint32_t ms)
     const bool blink = (ms%4230 > 4060 || ms%7310 > 7170);
     const int side = right ? -1 : 1;
     const char mode = name[0]; // distinct first letters except run/rest and sleep/shake
-    const bool hearts = !strcmp(name,"rest"), wink = !strcmp(name,"shake");
+    const bool hearts = !strcmp(name,"rest"), shake = !strcmp(name,"shake");
     const bool run = !strcmp(name,"run"), sleep = !strcmp(name,"sleep");
-    const bool happy = !strcmp(name,"walk") || wink;
+    const bool happy = !strcmp(name,"walk");
     const int radius = 22 + beat;
     const int tilt = int(5*sinf(phase*2));
     for (int py=0; py<64; ++py) for (int px=0; px<128; ++px) {
@@ -45,7 +45,10 @@ extern "C" void draw_eye(uint8_t *out, const char *name, int right, uint32_t ms)
         } else if (mode=='j') {
             int r=x*x+y*y;
             lit = (r<810 && r>459) || r<70;
-        } else if (sleep || (wink && !right) || blink) {
+        } else if (shake) {
+            // Hold a matching caret on each OLED throughout the handshake.
+            lit = abs(x)<=32 && abs(y+16-abs(x))<=6;
+        } else if (sleep || blink) {
             lit = abs(x)<31 && abs(y-9+x*x/94)<=3;
         } else if (happy) {
             lit = abs(x)<30 && abs(y+9-x*x/48-beat)<=5;
