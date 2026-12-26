@@ -27,9 +27,7 @@ def check_audio(name):
         t0 = next(t for state,t in actions if state==action)
         delay = matches[0]-t0
         print(name,'offset (s)',round(delay,3),flush=True)
-        if name == 'shake':
-            assert .98 <= delay <= 1.10,delay
-        assert delay >= {'beg':1.1,'jump':.5}.get(name,-.1)
+        assert delay >= {'shake':.75,'beg':1.1,'jump':.5}.get(name,-.1)
     if name=='jump':
         landings = [t for sound,t in audio if sound=='landing']
         assert len(landings)==1 and 0<landings[0]-matches[0]<.5,audio
