@@ -24,7 +24,12 @@ def start(context):
         from os.path import realpath
         if realpath(face) == realpath(arg('port')):
             raise ValueError('The Black Pill and Teensy require separate ports')
-    if preview or face:
+    audio = arg('audio') == 'true'
+    if audio:
+        nodes.append(Node(package='bori_bringup', executable='voice.py',
+                          namespace=namespace, output='screen',
+                          parameters=[{'volume': float(arg('volume'))}]))
+    if preview or face or audio:
         nodes.append(Node(package='bori_bringup', executable='face.py',
                           namespace=namespace, output='screen',
                           parameters=[{'preview': preview,
@@ -76,6 +81,8 @@ def generate_launch_description():
         DeclareLaunchArgument('python', default_value='python3'),
         DeclareLaunchArgument('camera', default_value='/dev/video0'),
         DeclareLaunchArgument('camera_calibration', default_value=''),
+        DeclareLaunchArgument('audio', default_value='false', choices=['true','false']),
+        DeclareLaunchArgument('volume', default_value='0.45'),
         DeclareLaunchArgument('face_port', default_value=''),
         DeclareLaunchArgument('face_preview', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('port', default_value='/dev/ttyACM0'),

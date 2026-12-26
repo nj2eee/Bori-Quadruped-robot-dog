@@ -2,6 +2,10 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## Voice and OLED expressions
+
+Pilot and course play short expression sounds automatically. Press **M** while standing to see stars, followed one second later by the dance and its six-second clip. Use `BORI_AUDIO=false ./tools/bori pilot` for silent operation. See [volume, Pi setup and playback tests](docs/voice.md).
+
 ## Dual OLED eyes
 
 After rebuilding, `./tools/bori pilot` and `./tools/bori course` open a companion preview using the same eye renderer as the Black Pill. Click the PyBullet window and tap **T** for hearts or **M** for stars while standing still. X eyes indicate half a second with all four feet clear. See [wiring, build, USB and tests](firmware/bori_face/README.md).

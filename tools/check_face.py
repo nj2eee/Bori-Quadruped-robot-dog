@@ -1,4 +1,5 @@
 """Run on an isolated PyBullet domain with face_preview:=true. Never addresses /bori."""
+import sys
 import time
 import rclpy
 from std_msgs.msg import String
@@ -8,6 +9,25 @@ rclpy.init()
 node = rclpy.create_node('check_face',namespace='/bori_sim')
 service = node.create_client(SetGait,'trick')
 events = []
+audio = []
+actions = []
+with_audio = '--audio' in sys.argv
+if with_audio:
+    node.create_subscription(String,'audio_event',lambda m:audio.append((m.data,time.monotonic())),10)
+    node.create_subscription(String,'action',lambda m:actions.append((m.data,time.monotonic())),10)
+
+
+def check_audio(name):
+    if not with_audio:
+        return
+    matches = [t for sound,t in audio if sound==name]
+    assert len(matches)==1,(name,audio)
+    if name=='dance':
+        start = next(t for state,t in actions if state=='dance')
+        assert abs(matches[0]-start)<.25,(start,matches)
+        print('Dance audio offset (s)',round(matches[0]-start,3),flush=True)
+    print('Audio confirmed',name,flush=True)
+
 node.create_subscription(String,'expression',lambda m:events.append(m.data),5)
 
 
@@ -29,6 +49,8 @@ def settle(seconds):
 
 def play(name):
     events.clear()
+    audio.clear()
+    actions.clear()
     future = service.call_async(SetGait.Request(gait_filename=name))
     rclpy.spin_until_future_complete(node,future,timeout_sec=3)
     assert future.done() and future.result().result, future.result()
@@ -41,6 +63,7 @@ try:
     play('sit')
     wait('rest')
     settle(2.5)
+    check_audio('rest')
     play('stand')
     wait('idle')
     settle(3)
@@ -48,6 +71,7 @@ try:
         play(name)
         wait(name)
         wait('idle')
+        check_audio(name)
         assert 'fault' not in events, set(events)
         # A seated beg can rest on the chassis with all four foot links clear.
         if 'x' in events:
