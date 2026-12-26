@@ -43,7 +43,7 @@ The voice node observes expression, action and contact_detection in the same nam
 
 ## Watching at rest
 
-The existing calibrated HP observer compares successive small grayscale frames. It reports left or right movement on scene_motion and ignores broad lighting changes. It does not identify people or store images. During rest, movement can attract the gaze after three quiet seconds. Without input the first glance comes after 6–10 s, with 6–14 s between glances. The face returns to hearts after 1.2–2.2 s. In PyBullet only, a gradual hip adjustment of at most 0.045 radians follows the gaze while supported and stationary. These glances never send hardware joint targets.
+The existing calibrated HP observer compares successive small grayscale frames. It reports left or right movement on scene_motion and ignores broad lighting changes. It does not identify people or store images. During rest, movement can attract the gaze after three quiet seconds. Without input the first glance comes after 6–10 s, with 6–14 s between glances. The face returns to hearts after 1.2–2.2 s. The eyes and sounds are independent of joint commands. Resting glances leave the body still in PyBullet and on hardware.
 
 The face reads terrain classifications from the existing camera pipeline. In course mode, a simulation-only estimate uses the deck layout up to 60 cm ahead. This tests the reaction independently of camera accuracy. During sleep the Pi and body stay powered, and lift and fault warnings remain available.
 

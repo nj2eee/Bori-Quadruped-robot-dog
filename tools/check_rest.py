@@ -42,7 +42,8 @@ try:
     spin(2.5)
     span = max(p.y for p in poses)-min(p.y for p in poses)
     print('Glance travel (mm)',round(span*1000,2),'audio',sounds,flush=True)
-    assert .001 < span < .02 and all(support)
+    # A glance must no longer shift the body. Allow submillimetre contact jitter.
+    assert span < .001 and support and all(support),span
     assert 'look_right' in eyes and eyes[-1]=='rest'
     assert set(sounds).intersection(('coo','peep','trill'))
     request('stand')

@@ -14,11 +14,11 @@ After rebuilding, `./tools/bori pilot` and `./tools/bori course` open a companio
 
 ### Rest and terrain reactions
 
-Tap **T** on flat ground and leave the controls centered. Between pulsing hearts, BORI glances around, shifts slightly in PyBullet and occasionally coos, peeps or trills. Five minutes without activity closes the eyes and quiets the chatter. Tap **T** to stand up. Sleep leaves the controller and monitoring running.
+Tap **T** on flat ground and leave the controls centered. The OLED eyes glance around between pulsing hearts, with occasional coos, peeps or trills. These expressions never move the body. Five minutes without activity closes the eyes and quiets the chatter. Tap **T** to stand up. Sleep leaves the controller and monitoring running.
 
 ![Worried eyes when the camera reports a slope or stairs](docs/bori-worried.gif)
 
-The Pi uses the calibrated HP camera for motion and terrain cues. The simulation uses random glances and a synthetic course preview. The body shift is simulation only.
+The Pi uses the calibrated HP camera for motion and terrain cues. The simulation uses random glances and a synthetic course preview.
 
 ## Bori Live on macOS
 
@@ -181,7 +181,7 @@ Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if 
 
 ### Four-legged sit
 
-Stop walking and wait one second. Tap **T** to lower all four legs evenly. Bori stays down with IMU correction active until you tap **T** again to stand. Allow one second for each transition.
+Releasing the movement keys stops walking and keeps BORI standing. Wait one second, then tap **T** to lower all four legs evenly. Bori stays down with IMU correction active until you tap **T** again to stand. Allow one second for each transition.
 
 While down, hold **W/S** to crawl forward or backward, **A/D** to move sideways and **Q/E** to turn. The arrow keys also work. Release movement keys or press **Space** to stop in the low pose. The feet lift in diagonal pairs as Bori moves. Shift is capped to a short stride. Release movement keys and tap **T** to stand. The ROS trick service accepts `sit` and `stand`. Stand before asking for other tricks.
 

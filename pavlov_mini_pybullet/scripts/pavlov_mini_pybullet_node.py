@@ -89,9 +89,6 @@ class PavlovMiniPybullet(Node):
         self.motors = None
         self.action = ''
         self.face_preview = self.declare_parameter('face_preview',False).value
-        self.glance = 0.
-        self.glance_until = 0.
-        self.lean = 0.
         self.idle_since = 0
         self.last_contact = [-100]*4
         if robot_name == 'bori_sim':
@@ -100,7 +97,6 @@ class PavlovMiniPybullet(Node):
                 self.declare_parameter('mass_kg',2.5).value,
                 self.declare_parameter('balance',True).value)
             self.create_service(SetGait,'/bori_sim/trick',self.trick)
-            self.create_subscription(String,'/bori_sim/expression',self.look_at,1)
             self.status = self.create_publisher(String,'/bori_sim/action',1)
             self.create_subscription(Twist,'/bori_sim/vel_cmd',self.intent,1)
             self.turn_until = 0
@@ -223,10 +219,6 @@ class PavlovMiniPybullet(Node):
             self.turn_until = self.tick+96
         if msg.linear.x or msg.linear.y or msg.angular.z:
             self.idle_since = self.tick
-
-    def look_at(self, msg):
-        self.glance = {'look_left':-1.,'look_right':1.}.get(msg.data,0.)
-        self.glance_until = time.monotonic()+.2
 
     def supported(self):
         angles = pb.getEulerFromQuaternion(pb.getBasePositionAndOrientation(self.sim.robot)[1])
@@ -475,17 +467,6 @@ class PavlovMiniPybullet(Node):
                 enabled = (self.station != 11 and self.tick >= self.reset_until
                            and now < min(self.motion_until,self.walk_until))
                 command = self.adaptive.step(*(self.motion if enabled else (0.,0.,0.)))
-            # Simulation only. Keep the paws planted and leave crawling to the gait.
-            if self.action == 'sit' and elapsed >= SIT_TIME:
-                watching = (self.glance and time.monotonic()<self.glance_until and
-                            not getattr(self,'driving',False) and self.supported())
-                goal = .045*self.glance if watching else 0.
-                self.lean += max(-.0005,min(.0005,goal-self.lean))
-                command = list(command)
-                for hip,_,_ in self.motors.joints.values():
-                    command[hip] += self.lean
-            else:
-                self.lean = 0.
             self.motors.step(command,self.action.startswith('prepare:') or self.action in ('','sit','stand'))
             if self.tick%12 == 0:
                 self.status.publish(String(data=self.action or 'idle'))
