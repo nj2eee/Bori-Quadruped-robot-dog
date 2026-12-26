@@ -19,6 +19,7 @@ from sensor_msgs.msg import Joy, Imu, JointState, LaserScan
 
 from bori_modes import velocity
 from ds3218 import Actuators
+from fall_guard import FallGuard
 from terrain_gait import TerrainGait
 from terrain import TiltBoard, Course, course_view, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
 from skills_sim import targets, DURATION, SIT_TIME, PawWake
@@ -87,6 +88,7 @@ class PavlovMiniPybullet(Node):
             for i,name in enumerate(NAMES):
                 pb.addUserDebugText(f'{i+1}   {name}    /    {(i+6)%10}',
                                     [2.05,-i*PITCH,BASE+TOP[i]+.34],COLORS[i],1.25)
+        self.guard = None
         self.motors = None
         self.action = ''
         self.face_preview = self.declare_parameter('face_preview',False).value
@@ -104,6 +106,10 @@ class PavlovMiniPybullet(Node):
             self.create_subscription(Twist,'/bori_sim/vel_cmd',self.intent,1)
             self.turn_until = 0
             self.rest = targets(self.motors.joints,'shake',0.)
+            if not self.twist:
+                self.guard = FallGuard(self.motors.joints)
+                self.guard_pub = self.create_publisher(String,'/bori_sim/recovery',4)
+                self.halt = self.create_publisher(Twist,'/bori_sim/vel_cmd',1)
         if self.drive:
             pb.configureDebugVisualizer(pb.COV_ENABLE_GUI, 0)
             pb.configureDebugVisualizer(pb.COV_ENABLE_KEYBOARD_SHORTCUTS, 0)
@@ -249,6 +255,8 @@ class PavlovMiniPybullet(Node):
         # idle_since is a physics tick. Measure the idle interval in wall time
         # so a slow UTM display cannot stretch the one-minute delay.
         now = time.monotonic()
+        if getattr(self,'recovering',False):
+            return
         if (not self.started or self.action or getattr(self, 'driving', False)
                 or (getattr(self,'ball',None) and self.ball.active)
                 or (self.course and self.station == 11)):
@@ -272,7 +280,9 @@ class PavlovMiniPybullet(Node):
     def trick(self, req, res):
         name = req.gait_filename
         res.result = False
-        if self.twist:
+        if getattr(self,'recovering',False):
+            res.info = 'Recovery active'
+        elif self.twist:
             res.info = 'Stationary twist only'
         elif self.course and self.station == 11:
             res.info = 'Balance test only'
@@ -308,6 +318,7 @@ class PavlovMiniPybullet(Node):
         return res
 
     def reposition(self, number):
+        self.guard = FallGuard(self.motors.joints)
         self.station = number
         self.action = ''
         self.driving = False
@@ -390,6 +401,8 @@ class PavlovMiniPybullet(Node):
             self.vel.publish(Twist())
             self.driving = False
             return True
+        if getattr(self,'recovering',False):
+            return False
         if self.ball and self.ball.active:
             return True
         if self.action or not self.started or self.blocked or self.driving or not self.supported():
@@ -448,6 +461,10 @@ class PavlovMiniPybullet(Node):
             if not (self.spoken or self.voice_ball):
                 return
             name = 'stop'
+        if getattr(self,'recovering',False):
+            if name == 'stop':
+                self.abort_recovery()
+            return
         if name == 'stop':
             self.spoken = None
             self.set_tracking(False)
@@ -520,6 +537,11 @@ class PavlovMiniPybullet(Node):
         down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
         if getattr(self,'twist',None):
             self.twist_keys(down,events)
+            return
+        if getattr(self,'recovering',False):
+            if ord(' ') in down:
+                self.abort_recovery()
+            self.update_camera(events,down,pos,yaw)
             return
         if hasattr(self, 'ball'):
             if (self.spoken or self.voice_ball) and time.monotonic() >= self.mic_until:
@@ -633,6 +655,56 @@ class PavlovMiniPybullet(Node):
         else:
             self.sim.setJointPosition(angles)
 
+    @property
+    def recovering(self):
+        return self.guard is not None and self.guard.state != 'ready'
+
+    def abort_recovery(self):
+        self.guard.phase('assist')
+        self.report_guard()
+
+    def report_guard(self):
+        state = self.guard.state
+        self.guard_pub.publish(String(data=state))
+        self.get_logger().info('Recovery: '+state)
+        if self.drive:
+            self.mode = None
+            self.label = pb.addUserDebugText('Recovery: '+state, [0,0,.115],
+                [.75,.12,.05], 1.4, parentObjectUniqueId=self.sim.robot,
+                replaceItemUniqueId=self.label)
+
+    def protection(self):
+        if not self.guard:
+            return None
+        prev = self.guard.state
+        feet = [self.tick-last <= 12 for last in self.last_contact]
+        cmd = self.guard.update(self.motors.imu,feet,self.action in DURATION)
+        if cmd is None:
+            return None
+        if prev != self.guard.state:
+            self.report_guard()
+            if prev == 'ready':
+                self.action = ''
+                self.rest_deadline = None
+                if self.drive:
+                    self.driving = False
+                    self.blocked = True
+                    if hasattr(self,'ball'):
+                        self.spoken = None
+                        self.demo_pending = False
+                        self.set_tracking(False)
+                if self.course:
+                    self.adaptive.reset()
+                    self.motion_until = self.walk_until = 0.
+            if self.guard.state == 'ready':
+                self.motors.heading = None
+                self.motors.roll = self.motors.pitch = self.motors.steer = 0.
+                self.requested = self.rest
+                self.idle_since = self.tick
+        if prev == 'ready' or self.tick%12 == 0:
+            self.halt.publish(Twist())
+        return cmd
+
     def step(self):
         if not self.started:
             return
@@ -676,9 +748,14 @@ class PavlovMiniPybullet(Node):
                 enabled = (self.station != 11 and self.tick >= self.reset_until
                            and now < min(self.motion_until,self.walk_until))
                 command = self.adaptive.step(*(self.motion if enabled else (0.,0.,0.)))
-            self.motors.step(command,self.action.startswith('prepare:') or self.action in ('','sit','stand'))
+            override = self.protection()
+            if override is not None:
+                self.motors.step(override,False)
+            else:
+                self.motors.step(command,self.action.startswith('prepare:') or self.action in ('','sit','stand'))
             if self.tick%12 == 0:
-                self.status.publish(String(data=self.action or 'idle'))
+                state = 'fault' if self.recovering else self.action or 'idle'
+                self.status.publish(String(data=state))
         pb.stepSimulation()
         self.tick += 1
         if self.tick % 2:

@@ -2,6 +2,64 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## Predictive bracing and automatic recovery
+
+![BORI recovering in PyBullet after a lateral push](docs/bori-recovery.gif)
+
+The PyBullet simulator automatically interrupts driving and tricks when it detects a fall.
+This works in pilot, listen, ball and course modes. The separate stationary twist
+experiments and the physical servo bridge remain unchanged. Follow state changes
+on `/bori_sim/recovery` in the simulator's ROS domain.
+
+* **Predict** — project tilt 140 ms ahead using the simulated IMU orientation
+  and body angular velocity. Brace when tilt reaches 9° and its projection reaches
+  28° for 25 ms, or immediately at 36°. Intentional emotes use a separate 70°
+  cutoff to accommodate moves such as begging. This is a threshold controller,
+  not an MPC solver.
+* **Recover** — stop walking, cancel ball tracking and voice motion, fold the legs
+  and wait for rotation to settle. If inverted, rock onto a side. Sweep the legs
+  according to measured roll direction, then check posture again before rising.
+* **Verify** — require all four feet (50 ms contact filtering), tilt below 7°
+  and angular speed below 0.45 rad/s for 400 ms before releasing control.
+  Release held movement keys before driving again.
+* **Abort** — Space or a recognized voice “stop” during recovery latches
+  `assist`. The same fallback holds a tuck if recovery takes over nine seconds
+  of simulated time or runs out of attempts (up to two rocks and two sweeps).
+  Restart the simulation to reset the latch, or reload a course checkpoint.
+
+### Reproduce the UTM tests
+
+From the checkout with the simulation dependencies installed, in Ubuntu:
+
+```bash
+./tools/bori build --packages-select pavlov_mini_pybullet
+source /opt/ros/lyrical/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID=96 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+.venv/bin/python tools/test_recovery.py
+.venv/bin/python tools/recovery_demo.py --gif /tmp/bori-recovery.gif
+.venv/bin/python tools/test_actions.py
+```
+
+The replay uses the ROS node in PyBullet DIRECT mode. It applies an 8 N·m
+roll torque for 100 ms, then leaves the robot to recover on motor commands alone.
+Peak tilt reached 178°. The node remained upright for another second after
+verification. GIF export needs Pillow and DejaVu Sans.
+
+On the flat plane at 2.5 kg and 6 V, all 15 roll initializations (±75°, ±90°,
+±105°, ±125°, ±140°, ±160°, ±170° and 180°) and six signed disturbances
+(±6, ±7 and ±8 N·m for 100 ms) finished upright. The initial poses settle
+under gravity for one second before detection starts. At ±6 N·m the guarded
+runs peaked at about 39° and 40° versus over 174° without protection.
+Stronger pushes still caused falls. These deterministic trials were used to
+tune the maneuver. They do not establish a general success rate.
+
+**Simulation only.** The model uses ideal IMU samples, simulated foot switches
+and simplified collision geometry without self-collision enforcement. Tilt
+alone cannot distinguish a stationary overturned robot from one held upside
+down. Nose or tail landings, slopes, obstacles, real joint clearance, servo
+heating and battery sag remain unvalidated. Do not replay these angles on hardware.
+
 ## Offline voice control in PyBullet
 
 Forward the HP Webcam 1300 USB device to Ubuntu in UTM. Run these setup steps once

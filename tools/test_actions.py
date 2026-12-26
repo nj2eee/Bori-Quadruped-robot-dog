@@ -10,6 +10,7 @@ from ament_index_python.packages import get_package_share_directory
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'pavlov_mini_pybullet/scripts'))
 from pavlov_mini_sim import PavlovMiniSim
 from ds3218 import Actuators
+from fall_guard import FallGuard
 from skills_sim import DURATION, targets
 
 
@@ -36,6 +37,7 @@ def run(path, name, balance=True, frames=None):
     pb.changeDynamics(floor,-1,lateralFriction=1.,spinningFriction=.01,rollingFriction=.01)
     sim=PavlovMiniSim(str(path),[0,0,.17],[0,0,0],floor)
     motors=Actuators(sim,balance=balance)
+    guard=FallGuard(motors.joints)
     rest=targets(motors.joints,'shake',0)
     for i,a in zip(motors.ids,rest):
         pb.resetJointState(sim.robot,i,a)
@@ -45,6 +47,8 @@ def run(path, name, balance=True, frames=None):
         t=k/240
         active=name in DURATION and 0<=t<DURATION[name]
         cmd=targets(motors.joints,name,t) if active else rest
+        if name in DURATION:
+            assert guard.update(motors.imu,sim.getFeetContact(),active) is None, (name,k,guard.trigger)
         motors.step(cmd,not active)
         if name=='push' and 0<=k<24:
             pb.applyExternalTorque(sim.robot,-1,[1.6,.8,0],pb.WORLD_FRAME)
@@ -55,7 +59,7 @@ def run(path, name, balance=True, frames=None):
         contacts=pb.getContactPoints(sim.robot,floor)
         rows.append([t,p[2],r,y,*heights,len(contacts),any(c[3]==-1 for c in contacts),p[1]])
         if frames is not None and k>=0 and k%16==0:
-            frames.append(frame(sim,dict(shake='Handshake',beg='Seated beg',jump='Jump',dance='Dance')[name]))
+            frames.append(frame(sim,dict(lookup='Look up',shake='Handshake',beg='Seated beg',jump='Jump',dance='Dance')[name]))
     a=np.array(rows)
     print(name,balance,'z range',a[:,1].min(),a[:,1].max(),'max angles',abs(a[:,2:4]).max(axis=0),'end',a[-1,:4],'air',sum(a[240:,8]==0),'rms',np.mean(a[240:,2:4]**2)**.5)
     return a
@@ -75,6 +79,8 @@ if __name__=='__main__':
             assert abs(a[-1,2:4]).max()<5 and a[-1,1]>.145
             if name=='shake':
                 assert (a[:,4]>.04).sum()>120 and np.ptp(a[660:840,4])>.018
+            elif name=='lookup':
+                assert a[:,3].min() < -5 and abs(a[:,2]).max() < 5
             elif name=='dance':
                 assert np.ptp(a[:,10])>.02 and np.ptp(a[:,1])>.012
                 assert abs(a[:,2:4]).max()<10 and (a[a[:,0]>=0,8]>0).all()
