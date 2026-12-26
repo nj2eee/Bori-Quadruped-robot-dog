@@ -5,6 +5,7 @@ import serial
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Imu, JointState
+from std_msgs.msg import Bool
 from pavlov_mini_msgs.msg import ContactDetection
 from pavlov_mini_msgs.srv import ConnectServos
 from protocol import ordered, calibrate, load_calibration, target, decode
@@ -32,6 +33,8 @@ class Bridge(Node):
         for i, row in enumerate(self.limits or []):
             self.exchange(calibrate(i, row), f'ACK,CAL,{i}')
         self.create_timer(.01, self.poll)
+        self.armed_pub = self.create_publisher(Bool, 'armed', 1)
+        self.create_timer(.05, lambda: self.armed_pub.publish(Bool(data=self.armed and self.ready())))
         self.get_logger().info('Disarmed. ' + ('Calibration loaded.' if path else 'Sensors only.'))
 
     def send(self, line):

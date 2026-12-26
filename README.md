@@ -2,6 +2,24 @@
 
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
+## Yellow ball tracking
+
+[Watch the two PyBullet trials](docs/ball-tracking.mp4) · [Compare the robot and camera views](docs/ball-tracking.png)
+
+In the recorded simulation, the closest gap between the robot and the ball was about 23 cm at each stop. The replay uses sampled frames. Physical stopping distance depends on the camera, ball and gait calibration.
+
+Run `./tools/bori ball` in Ubuntu to start the flat PyBullet demo automatically. The regular `./tools/bori pilot` starts in manual mode. While standing still click PyBullet and tap **L** to toggle tracking. **R** puts the simulated ball outside the camera view again. **Space** stops tracking. Manual movement keys also cancel it. Use **T** to stand first if seated. The simulated button is also accessible through the ROS 2 SetBool service `/bori_sim/track_ball`. No physical gamepad binding is assumed.
+
+The simulated ball is 70 mm across. The tracker sees only a face-mounted RGB frame. It thresholds yellow in HSV and filters by shape, tolerating dark prints. After a short loss it turns in place toward the last sighting and keeps scanning. It waits for two detections before approaching. It slows down near the target, stops when the diameter reaches 18% of frame width and resumes below 14.76%. This assumes one ball on an unobstructed flat floor. The policy cannot tell identical yellow objects apart, detect cliffs or plan around obstacles.
+
+### HP webcam
+
+Run `python3 tools/ball_camera.py --camera 0` with OpenCV for a **preview only**. Press **L** to show the proposed commands. Space cancels and Esc exits. The preview does not connect to ROS. Mount the webcam so the ball stays fully in view at the desired stop point. Use the actual ball to calibrate `--stop-fraction` (diameter in pixels divided by image width). Test under the intended lighting. A camera that is covered can look like an empty floor.
+
+The optional `--drive` path is unverified on physical hardware. Use only after [hardware commissioning](firmware/README.md), supported bench tests, independent cutoff checks and camera calibration. It requires a supervised clear area, a sourced ROS environment, an already manually armed /bori bridge, level IMU, the standard gait controller and exclusive camera and velocity access. Do not combine with terrain camera mode or another pilot. This tool cannot arm servos. L requests walking, capped at 0.04 m/s and 0.2 rad/s. Stopping the gait holds stance. It does not disconnect servo power. A camera read failure exits, stale frames or telemetry cancel pursuit, and the existing velocity timeout still applies.
+
+With the ROS workspace sourced, run `.venv/bin/python tools/check_ball.py /tmp/ball.png` for a headless two-trial PyBullet test on ROS domain 98. An optional second output path ending in .mp4 records a diagnostic replay with an H.264-capable OpenCV build. `tools/test_ball_tracker.py` exercises synthetic images. `tools/test_ball_drive.py` checks ROS interlocks with mock inputs on domain 97.
+
 ## Voice and OLED expressions
 
 Pilot and course play short expression sounds automatically. Press **M** while standing to start the music and stars. The dance begins one second later. Use `BORI_AUDIO=false ./tools/bori pilot` for silent operation. See [volume, Pi setup and playback tests](docs/voice.md).

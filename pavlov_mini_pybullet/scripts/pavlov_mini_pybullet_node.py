@@ -23,6 +23,7 @@ from terrain_gait import TerrainGait
 from terrain import TiltBoard, Course, course_view, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
 from skills_sim import targets, DURATION, SIT_TIME, PawWake
 from std_msgs.msg import String
+from std_srvs.srv import SetBool
 from pavlov_mini_sim import PavlovMiniSim
 
 
@@ -123,6 +124,10 @@ class PavlovMiniPybullet(Node):
                     pb.resetDebugVisualizerCamera(.62,72,-34,[0,0,.13])
                 else:
                     pb.resetDebugVisualizerCamera(.54,0,-78,[0,0,.12])
+            if not self.course and not self.twist:
+                self.ball = None
+                self.demo_pending = os.getenv('BORI_BALL_DEMO') == '1'
+                self.create_service(SetBool,'/bori_sim/track_ball',self.track_service)
             self.keyboard = self.create_timer(.04, self.keys)
         if self.course:
             self.board = TiltBoard()
@@ -239,6 +244,7 @@ class PavlovMiniPybullet(Node):
         # so a slow UTM display cannot stretch the one-minute delay.
         now = time.monotonic()
         if (not self.started or self.action or getattr(self, 'driving', False)
+                or (getattr(self,'ball',None) and self.ball.active)
                 or (self.course and self.station == 11)):
             self.rest_deadline = None
             return
@@ -364,7 +370,63 @@ class PavlovMiniPybullet(Node):
             pb.resetDebugVisualizerCamera(1.18,-67+yaw,-24,
                 [pos[0]+.24*np.cos(np.radians(yaw)),pos[1]+.24*np.sin(np.radians(yaw)),pos[2]-.045])
         else:
-            pb.resetDebugVisualizerCamera(.57,32+yaw,-19,[pos[0],pos[1],.1])
+            if getattr(self,'ball',None) and self.ball.active:
+                pb.resetDebugVisualizerCamera(1.32,-62+yaw,-39,
+                    [pos[0]+.27*np.cos(np.radians(yaw)),pos[1]+.27*np.sin(np.radians(yaw)),.08])
+            else:
+                pb.resetDebugVisualizerCamera(.57,32+yaw,-19,[pos[0],pos[1],.1])
+
+    def set_tracking(self, enabled):
+        if not enabled:
+            if self.ball:
+                self.ball.stop()
+            self.vel.publish(Twist())
+            self.driving = False
+            return True
+        if self.ball and self.ball.active:
+            return True
+        if self.action or not self.started or self.blocked or self.driving or not self.supported():
+            self.notice = 'Stand still first (T to stand)'
+            self.notice_until = time.monotonic()+2.
+            return False
+        from ball_sim import BallSim
+        if not self.ball:
+            self.ball = BallSim()
+        if self.ball.body is None:
+            self.move_ball()
+        self.ball.reset()
+        self.ball.active = True
+        self.notice_until = 0.
+        return True
+
+    def track_service(self, req, res):
+        res.success = self.set_tracking(req.data)
+        return res
+
+    def move_ball(self):
+        pos, q = pb.getBasePositionAndOrientation(self.sim.robot)
+        self.ball.place(pos, np.degrees(pb.getEulerFromQuaternion(q)[2]))
+
+    def ball_input(self, events, down, pos, quat):
+        def pressed(key):
+            return (events.get(ord(key),0) | events.get(ord(key.upper()),0)) & pb.KEY_WAS_TRIGGERED
+        active = self.ball and self.ball.active
+        manual = any(pressed(k) or ord(k) in down or ord(k.upper()) in down for k in ' wasdqethbjm') or any(
+            events.get(k,0) & (pb.KEY_IS_DOWN | pb.KEY_WAS_TRIGGERED) for k in
+            (pb.B3G_UP_ARROW,pb.B3G_DOWN_ARROW,pb.B3G_LEFT_ARROW,pb.B3G_RIGHT_ARROW))
+        if active and (manual or self.action or pressed('l')):
+            self.set_tracking(False)
+            return
+        if not active and pressed('l') and not manual:
+            self.set_tracking(True)
+        if self.ball and pressed('r'):
+            self.move_ball()
+        if self.ball and self.ball.active:
+            key = self.ball.observe(pos,quat,time.monotonic())
+            if key in (27,32,ord('l'),ord('L')) or self.ball.result[0]=='Camera fault':
+                self.set_tracking(False)
+            elif key in (ord('r'),ord('R')):
+                self.move_ball()
 
     def keys(self):
         pos, quat = pb.getBasePositionAndOrientation(self.sim.robot)
@@ -374,6 +436,13 @@ class PavlovMiniPybullet(Node):
         if getattr(self,'twist',None):
             self.twist_keys(down,events)
             return
+        if hasattr(self, 'ball'):
+            if self.demo_pending and (events or self.tick>300):
+                self.demo_pending = False
+                if not events:
+                    self.set_tracking(True)
+            self.ball_input(events,down,pos,quat)
+        tracking = getattr(self,'ball',None) and self.ball.active
         self.update_camera(events,down,pos,yaw)
         toggle = 'stand' if self.action == 'sit' else 'sit'
         for k, name in ((ord('t'),toggle),(ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump'),(ord('m'),'dance')):
@@ -396,9 +465,16 @@ class PavlovMiniPybullet(Node):
         z = axis([ord('q'),pb.B3G_LEFT_ARROW],[ord('e'),pb.B3G_RIGHT_ARROW])
         mode, target = velocity(x, y, z, pb.B3G_CONTROL in down, pb.B3G_SHIFT in down)
         moving = bool(x or y or z) and self.action in ('','sit')
+        if tracking:
+            state, forward, turn, _ = self.ball.result
+            target = Twist()
+            target.linear.x, target.angular.z = forward, turn
+            moving = bool(forward or turn)
         if self.course and self.station == 11:
             moving = False
         now = time.monotonic()
+        if tracking:
+            self.deadline = now+.35
         if not moving:
             self.blocked = False
         if ord(' ') in down or (self.driving and now >= self.deadline):
@@ -424,6 +500,10 @@ class PavlovMiniPybullet(Node):
                 if label == 'Run':
                     label = 'Terrain walk'
                 label = f'{self.station%10}   {NAMES[(self.station-1)%5]}   |   {label}'
+        if tracking:
+            label = 'Ball: '+state+' | L off   R move'
+            if label != self.mode:
+                self.get_logger().info(label)
         if self.camera == 'free':
             label += ' | Free camera'
         if now < self.notice_until:
