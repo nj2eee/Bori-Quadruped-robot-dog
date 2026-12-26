@@ -25,7 +25,8 @@ def start(context):
                           namespace=namespace, output='screen',
                           parameters=[{'camera': ParameterValue(arg('camera'),value_type=str),
                                        'camera_calibration': ParameterValue(camera_config,value_type=str)}]))
-    twist = arg('twist_test') == 'true'
+    look = arg('pavlov_look') == 'true'
+    twist = look or arg('twist_test') == 'true'
     if twist and mode != 'sim':
         raise ValueError('Twist experiment is simulation only')
     if twist:
@@ -41,7 +42,7 @@ def start(context):
         nodes.append(Node(package='pavlov_mini_pybullet', executable='pavlov_mini_pybullet_node.py',
                           prefix=arg('python'), output='screen',
                           parameters=[{'robot_name': namespace, 'use_gui': arg('gui') == 'true',
-                                       'twist_test': twist}]))
+                                       'twist_test': twist, 'pavlov_look': look}]))
     else:
         path = arg('calibration') if mode == 'hardware' else ''
         if mode == 'hardware' and not path:
@@ -55,6 +56,7 @@ def start(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('mode', default_value='sim', choices=['sim','sensors','hardware']),
+        DeclareLaunchArgument('pavlov_look', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('twist_test', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('gui', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('python', default_value='python3'),

@@ -10,9 +10,45 @@ import pybullet as pb
 import drive
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'pavlov_mini_pybullet/scripts'))
 from pavlov_mini_pybullet_node import PavlovMiniPybullet
+from paired_twist import PairedTwist, PavlovLook
+from ament_index_python.packages import get_package_share_directory
 
 
 class Modes(unittest.TestCase):
+    def test_rest_during_replay(self):
+        path = Path(get_package_share_directory('gait_control_ros2'))/'sequences/no.sequence'
+        for motion in (PairedTwist(), PavlovLook(path)):
+            look = isinstance(motion,PavlovLook)
+            node = SimpleNamespace(twist=motion, look=look, joy_seen=False, autoplay=True,
+                                   tick=500, mode=None, label=-1)
+            if look:
+                motion.play()
+            for k in range(300):
+                if not look:
+                    motion.sample([0,0,0,0] if not k else [1,0,-1,0],k/240)
+                motion.advance(k/240,1/240)
+            self.assertGreater(abs(motion.yaw),.03)
+            def tap(key):
+                PavlovMiniPybullet.twist_keys(node,{ord(key)},{ord(key):pb.KEY_WAS_TRIGGERED})
+            with patch('pavlov_mini_pybullet_node.pb.addUserDebugText',return_value=1):
+                tap('t')
+                self.assertFalse(node.autoplay)
+                for k in range(900):
+                    motion.advance(2+k/240,1/240)
+                    motion.update_height(1/240)
+                    if motion.lowering:
+                        self.assertLess(max(abs(motion.yaw),abs(motion.pitch)),.0031)
+                self.assertEqual(motion.lowering,1.)
+                tap('l')
+                self.assertTrue(motion.resting)
+                if look:
+                    self.assertIsNone(motion.elapsed)
+                tap('T')
+                for _ in range(300):
+                    motion.update_height(1/240)
+                self.assertFalse(motion.posture_locked)
+                self.assertFalse(motion.ready)
+
     def test_dashboard(self):
         for mods, expected in [([], .16), ([pg.K_RSHIFT], .66), ([pg.K_LCTRL], .08),
                                ([pg.K_RCTRL,pg.K_LSHIFT], .08), ([pg.K_SPACE], 0.)]:

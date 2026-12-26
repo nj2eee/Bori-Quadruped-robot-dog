@@ -39,6 +39,24 @@ If PyBullet is already installed in a compatible virtual environment, skip both 
 
 **Test** runs protocol checks, a Linux virtual serial link, and headless physics on a separate local ROS domain (83 by default, override with BORI_TEST_DOMAIN). The two bridge error messages during the loopback test are deliberate fault injections. Run `./tools/bori verify` for keyboard tests, motion checks, an IMU disturbance test and ROS trick commands. See [validation](VALIDATION.md).
 
+## Rest and stand in the twist simulations
+
+In both `./tools/bori twist` and `./tools/bori look`, tap **T** or the controller's **B / Circle** (east face button, SDL index 1) to rest. Bori cancels the current turn or replay, eases back to center, then lowers all four legs over 1.2 simulation seconds. The low pose holds with IMU correction enabled. It is a powered posture, not a servo shutdown.
+
+Tap the same button again to stand. Center both sticks or release the twist keys after standing to resume control. **Space** cancels a twist without requesting a change of height. The rest toggle is simulation-only.
+
+## Pavlov Mini looking-around experiment
+
+Run `./tools/bori look` in Ubuntu for the wider **simulation-only** motion on ROS domain 94. It plays once after settling if no joystick has sent data. Press **L** from center to replay. **Space** or any non-rest gamepad button cancels and smoothly recenters. With no gamepad, hold **Z** or **X** to twist manually. When a controller is present, center both sticks first, then move the horizontal sticks in opposite directions. The weaker stick sets the yaw magnitude. Release to center. Manual control commands yaw only. Use the replay for the combined nose lift and shake.
+
+![Bori performing the adapted Pavlov Mini sequence in PyBullet](docs/pavlov-look.gif)
+
+This uses the 101 poses in [Pavlov Mini's no.sequence](gait_control_ros2/sequences/no.sequence). The original ROS 1 sequence handler adds each yaw increment to the current heading. Bori integrates the increments into a reference curve, scales the whole curve to a 12° command limit and smooths the original pitch and yaw timings. The IMU corrects pitch relative to the requested pose. The rigid-body inverse transform computes all four leg targets together. The experimental stance places each paw 45 mm outboard of its hip reference. The original Xbox controller used one angular velocity axis for yaw. Bori uses the paired sticks described below.
+
+In one UTM simulation, replay reached +10.21° and −11.89° yaw with 15.03° nose lift. The simulated feet shifted up to 9.23 mm and as few as two paws reported contact at once. **This fails the 5 mm and continuous four-paw criteria.** No physical servo commands are enabled. Keep using `./tools/bori twist` for the narrower motion. The larger command limit is an experiment, not a measured mechanical maximum.
+
+With the workspace built and sourced, run `.venv/bin/python tools/test_look.py` to measure replay and cancellation. Run `.venv/bin/python tools/check_twist_ros.py --look` without a gamepad to inject synthetic ROS Joy messages and check the manual mode, reversal, button cancel, input loss, rest and stand. These checks do not test a USB gamepad or real motor loading.
+
 ## Coordinated twist in PyBullet
 
 After building, run `./tools/bori twist` on the Ubuntu desktop. This launches a stationary simulation on ROS domain 92 with the ROS joy package. It has no walking controller or hardware bridge. Center both sticks for the first second. The SDL game controller node sends horizontal left and right axes 0 and 2 to `/bori_sim/twist_joy`, positive left.
@@ -51,7 +69,7 @@ After building, run `./tools/bori twist` on the Ubuntu desktop. This launches a 
 
 The weaker deflection after a 12% dead zone sets the magnitude. One filtered yaw target rotates the entire chassis about its center with no commanded translation. All 12 joint targets are calculated together from the same four planted foot references. The yaw command is limited to ±3.8° and its ramp to 10°/s. IMU roll and pitch corrections remain active. Servo lag, compliance and slip can still cause tracking errors.
 
-**Space** or any gamepad button requests a smooth return to neutral. After a button press, invalid input, excessive tilt, vertical stick deflection over 30% or a joystick stream gap over 200 ms, center both sticks before trying again. With no gamepad messages since startup, hold **Z** or **X** for keyboard emulation and release to center. Restart this experiment to restore keyboard emulation after using a gamepad.
+**Space** or any non-rest gamepad button requests a smooth return to neutral. After a button press, invalid input, excessive tilt, vertical stick deflection over 30% or a joystick stream gap over 200 ms, center both sticks before trying again. With no gamepad messages since startup, hold **Z** or **X** for keyboard emulation and release to center. Restart this experiment to restore keyboard emulation after using a gamepad.
 
 To repeat the tests after sourcing ROS and install/setup.bash, run `.venv/bin/python tools/test_twist.py` and `.venv/bin/python tools/check_twist_ros.py` without a gamepad. The first test uses four physics substeps per 240 Hz tick to reduce standing drift. The second sends synthetic joystick messages on isolated ROS domain 93. Neither qualifies physical joint clearances, horn loads, servo heating or stall risk. Twisting is disabled in hardware mode.
 

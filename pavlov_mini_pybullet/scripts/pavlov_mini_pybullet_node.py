@@ -14,7 +14,7 @@ from pavlov_mini_msgs.msg import ContactDetection
 from rclpy.node import Node
 from geometry_msgs.msg import PoseStamped, Twist
 from pavlov_mini_msgs.srv import SetGait
-from paired_twist import PairedTwist
+from paired_twist import PairedTwist, PavlovLook
 from sensor_msgs.msg import Joy, Imu, JointState, LaserScan
 
 from bori_modes import velocity
@@ -59,11 +59,18 @@ class PavlovMiniPybullet(Node):
         pb.changeDynamics(self.ground, -1, lateralFriction=1.0, spinningFriction=0.01, rollingFriction=0.01)
         self.sim = PavlovMiniSim(str(self._temp_urdf), [0.0, 0.0, 0.17], [0.0, 0.0, 0.0], self.ground, self.get_logger())
         self.twist = None
+        self.look = self.declare_parameter('pavlov_look',False).value
+        self.autoplay = self.look
         if self.declare_parameter('twist_test',False).value:
             if robot_name != 'bori_sim' or os.getenv('BORI_COURSE') == '1':
                 raise ValueError('Twist test requires the isolated flat simulator')
-            self.twist = PairedTwist()
+            if self.look:
+                pkg = pathlib.Path(get_package_share_directory('gait_control_ros2'))
+                self.twist = PavlovLook(pkg/'sequences/no.sequence')
+            else:
+                self.twist = PairedTwist()
             self.joy_seen = False
+            self.rest_pressed = False
             self.hold_stop = False
             pb.setPhysicsEngineParameter(numSubSteps=self.twist.SUBSTEPS)
             self.create_subscription(Joy,'/bori_sim/twist_joy',self.sticks,1)
@@ -108,7 +115,10 @@ class PavlovMiniPybullet(Node):
             self.mode = None
             if self.twist:
                 pb.configureDebugVisualizer(pb.COV_ENABLE_SHADOWS,0)
-                pb.resetDebugVisualizerCamera(.54,0,-78,[0,0,.12])
+                if self.look:
+                    pb.resetDebugVisualizerCamera(.62,72,-34,[0,0,.13])
+                else:
+                    pb.resetDebugVisualizerCamera(.54,0,-78,[0,0,.12])
             self.keyboard = self.create_timer(.04, self.keys)
         if self.course:
             self.board = TiltBoard()
@@ -140,15 +150,39 @@ class PavlovMiniPybullet(Node):
             self.joy_seen = True
         age = (self.get_clock().now().nanoseconds - msg.header.stamp.sec*10**9
                - msg.header.stamp.nanosec)*1e-9
-        if self.hold_stop or not 0 <= age <= self.twist.TIMEOUT or any(msg.buttons):
+        if not 0 <= age <= self.twist.TIMEOUT:
             self.twist.stop()
+            return
+        # SDL east face button (B / Circle). Autorepeat must not toggle again.
+        pressed = len(msg.buttons)>1 and bool(msg.buttons[1])
+        if pressed and not self.rest_pressed and not self.hold_stop and sum(msg.buttons)==1:
+            self.autoplay = False
+            self.twist.toggle_rest()
+        self.rest_pressed = pressed
+        if self.hold_stop or any(msg.buttons):
+            self.twist.stop()
+            return
+        if self.look and self.twist.elapsed is not None:
+            if len(msg.axes)<4 or not all(abs(v)<=.12 for v in msg.axes[:4]):
+                self.twist.stop()
             return
         self.twist.sample(msg.axes,time.monotonic())
 
-    def twist_keys(self,down):
+    def twist_keys(self,down,events):
         self.hold_stop = 32 in down
         if self.hold_stop:
+            self.autoplay = False
             self.twist.stop()
+        elif (events.get(ord('t'),0) | events.get(ord('T'),0)) & pb.KEY_WAS_TRIGGERED:
+            self.autoplay = False
+            self.twist.toggle_rest()
+        elif self.twist.posture_locked:
+            self.twist.stop()
+        elif self.look and self.twist.elapsed is not None:
+            if down.intersection((ord('z'),ord('x'))):
+                self.twist.stop()
+        elif self.look and events.get(ord('l'),0) & pb.KEY_WAS_TRIGGERED and self.tick>=240:
+            self.twist.play()
         elif not self.joy_seen:
             sign = int(ord('z') in down)-int(ord('x') in down)
             self.twist.sample([sign,0,-sign,0],time.monotonic())
@@ -157,6 +191,17 @@ class PavlovMiniPybullet(Node):
             label = 'Center sticks' if self.joy_seen else 'Release keys'
         elif self.twist.target:
             label = 'Twist left' if self.twist.target > 0 else 'Twist right'
+        if self.look:
+            if self.twist.elapsed is not None:
+                label = 'Pavlov   |   Space to center'
+            else:
+                label += '   |   L replay'
+        if self.twist.resting:
+            label = 'Resting   |   T / B stand' if self.twist.lowering == 1 else 'Settling'
+        elif self.twist.posture_locked:
+            label = 'Standing up'
+        elif not self.twist.target and self.twist.ready:
+            label += '   |   T / B rest'
         # Replacing text synchronizes with the GUI thread. Do it only on changes.
         if label != self.mode:
             self.label = pb.addUserDebugText(label,[-.09,.16,.17],[.05,.1,.2],1.3,
@@ -279,7 +324,7 @@ class PavlovMiniPybullet(Node):
         events = pb.getKeyboardEvents()
         down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
         if getattr(self,'twist',None):
-            self.twist_keys(down)
+            self.twist_keys(down,events)
             return
         self.update_camera(events,down,pos,yaw)
         toggle = 'stand' if self.action == 'sit' else 'sit'
@@ -372,10 +417,15 @@ class PavlovMiniPybullet(Node):
             command = self.requested
             if self.twist:
                 self.motors.straight = False
-                if self.tick < 240 or (self.motors.imu and max(abs(a) for a in
-                        pb.getEulerFromQuaternion(self.motors.imu[0])[:2]) > .12):
-                    self.twist.stop()
+                if self.tick == 240 and self.autoplay and not self.joy_seen:
+                    self.twist.play()
+                if self.motors.imu:
+                    roll,pitch,_ = pb.getEulerFromQuaternion(self.motors.imu[0])
+                    if self.tick < 240 or max(abs(roll),abs(pitch-self.twist.pitch)) > .12:
+                        self.twist.stop()
                 self.twist.advance(time.monotonic(),1/240)
+                self.twist.update_height(1/240)
+                self.motors.pitch_reference = self.twist.pitch
                 command = self.twist.joints(self.motors)
             if self.action:
                 elapsed = (self.tick-self.start_tick)/240

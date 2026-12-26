@@ -30,6 +30,7 @@ class Actuators:
         self.tick = 0
         self.held = None
         self.roll = self.pitch = 0.
+        self.pitch_reference = 0.
         self.imu = None
         self.heading = None
         self.straight = True
@@ -47,7 +48,7 @@ class Actuators:
         error = math.remainder(y-self.heading, 2*math.pi)
         self.steer += .15*(clip(2.5*error+.045*gyro[2],.22)-self.steer)
         self.roll += .28*(.045*r+.002*gyro[0]-self.roll)
-        self.pitch += .28*(.045*p+.002*gyro[1]-self.pitch)
+        self.pitch += .28*(.045*(p-self.pitch_reference)+.002*gyro[1]-self.pitch)
 
     def stabilize(self, targets):
         out = list(targets)
