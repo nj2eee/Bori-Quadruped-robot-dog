@@ -15,6 +15,38 @@ from ament_index_python.packages import get_package_share_directory
 
 
 class Modes(unittest.TestCase):
+    def test_auto_rest(self):
+        node = SimpleNamespace(started=True, action='', course=None, driving=False,
+                               idle_since=0, rest_activity=None, rest_deadline=None,
+                               trick=Mock(), get_logger=Mock())
+        node.trick.return_value.result = True
+        with patch('pavlov_mini_pybullet_node.time.monotonic') as clock:
+            def update(t):
+                clock.return_value = t
+                PavlovMiniPybullet.auto_rest(node)
+            update(0)
+            update(59.9)
+            node.idle_since = 1200  # motion resets the countdown
+            update(60)
+            update(119.9)
+            node.trick.assert_not_called()
+            update(120)
+            node.trick.assert_called_once()
+            self.assertEqual(node.trick.call_args.args[0].gait_filename,'sit')
+            node.action = 'sit'
+            update(250)
+            node.action = 'stand'
+            update(252)
+            node.action = ''
+            update(254)
+            update(313.9)
+            node.trick.assert_called_once()
+            node.trick.return_value.result = False  # unstable stance
+            update(314)
+            node.trick.return_value.result = True
+            update(315)
+            self.assertEqual(node.trick.call_count,3)
+
     def test_rest_during_replay(self):
         path = Path(get_package_share_directory('gait_control_ros2'))/'sequences/no.sequence'
         for motion in (PairedTwist(), PavlovLook(path)):

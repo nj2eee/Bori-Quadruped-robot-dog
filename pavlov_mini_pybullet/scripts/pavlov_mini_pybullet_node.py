@@ -144,6 +144,10 @@ class PavlovMiniPybullet(Node):
             self.started = True
         self.tick = 0
         self.timer = self.create_timer(1/240, self.step)
+        if self.motors and not self.twist:
+            self.rest_deadline = None
+            self.rest_activity = None
+            self.create_timer(.1, self.auto_rest)
         self.get_logger().info(f'PyBullet simulation running in {"GUI" if gui else "DIRECT"} mode')
 
     def sticks(self,msg):
@@ -219,6 +223,25 @@ class PavlovMiniPybullet(Node):
             self.turn_until = self.tick+96
         if msg.linear.x or msg.linear.y or msg.angular.z:
             self.idle_since = self.tick
+
+    def auto_rest(self):
+        # idle_since is a physics tick. Measure the idle interval in wall time
+        # so a slow UTM display cannot stretch the one-minute delay.
+        now = time.monotonic()
+        if (not self.started or self.action or getattr(self, 'driving', False)
+                or (self.course and self.station == 11)):
+            self.rest_deadline = None
+            return
+        if self.rest_deadline is None or self.rest_activity != self.idle_since:
+            self.rest_activity = self.idle_since
+            self.rest_deadline = now + 60.
+            return
+        if now >= self.rest_deadline:
+            # Same stability checks, preview and controller transition as T.
+            response = self.trick(SetGait.Request(gait_filename='sit'),SetGait.Response())
+            if response.result:
+                self.rest_deadline = None
+                self.get_logger().info('Auto-rest after 60 seconds of inactivity')
 
     def supported(self):
         angles = pb.getEulerFromQuaternion(pb.getBasePositionAndOrientation(self.sim.robot)[1])
