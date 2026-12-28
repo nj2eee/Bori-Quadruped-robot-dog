@@ -1,0 +1,8 @@
+PASS central 141 pins match KiCad netlist. ERC clean.
+PASS leg 51 pins match KiCad netlist. ERC, DRC and parity clean.
+PASS FL J101 to J15 pins 1–5: PWM2 PWM1 PWM0 RUN_OK GND Hall D23
+PASS FR J102 to J15 pins 1–5: PWM5 PWM4 PWM3 RUN_OK GND Hall D22
+PASS BL J103 to J15 pins 1–5: PWM8 PWM7 PWM6 RUN_OK GND Hall D21
+PASS BR J104 to J15 pins 1–5: PWM11 PWM10 PWM9 RUN_OK GND Hall D20
+PASS complete Rev B pin-equivalence after joining four leg cables, 305 pins
+PASS central isolated grid, both mounting positions and 104 point-to-point links

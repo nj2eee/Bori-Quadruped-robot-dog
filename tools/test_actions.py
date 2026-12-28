@@ -79,16 +79,20 @@ if __name__=='__main__':
             assert abs(a[-1,2:4]).max()<5 and a[-1,1]>.145
             if name=='shake':
                 assert (a[:,4]>.04).sum()>120 and np.ptp(a[660:840,4])>.018
-            elif name=='lookup':
-                assert a[:,3].min() < -5 and abs(a[:,2]).max() < 5
             elif name=='dance':
                 assert np.ptp(a[:,10])>.02 and np.ptp(a[:,1])>.012
                 assert abs(a[:,2:4]).max()<10 and (a[a[:,0]>=0,8]>0).all()
                 assert not a[:,9].any()
             elif name=='beg':
                 assert ((a[:,4]>.09)&(a[:,5]>.09)&(a[:,3]<-14)).sum()>180
-            else:
+            elif name=='lookup':
+                hold=a[(a[:,0]>=1.) & (a[:,0]<=2.)]
+                assert np.median(hold[:,3]) < -5 and abs(hold[:,2]).max()<5
+                assert (hold[:,8]>0).all() and not a[:,9].any()
+            elif name=='jump':
                 assert max(a[:,1])>.175 and (a[240:,8]==0).sum()>=4
+            else:
+                raise AssertionError(f'Untested action {name}')
         on,off=[run(path,'push',enabled) for enabled in (True,False)]
         assert np.linalg.norm(on[240:,2:4])<np.linalg.norm(off[240:,2:4])
         if frames:

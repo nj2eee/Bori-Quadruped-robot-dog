@@ -1,0 +1,3 @@
+PASS  16 footprints, two 70 um copper layers, 9 vias
+PASS  No via drill overlaps a component pad
+PASS  J10 return reaches J11–J13 in local bottom fill (0.05 mm grid)

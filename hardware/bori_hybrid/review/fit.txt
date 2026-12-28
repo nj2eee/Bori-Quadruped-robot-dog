@@ -1,0 +1,9 @@
+Closed carrier mesh, 96 x 68 x 2 mm, 14 bores
+5 substrates, minimum nominal lateral gap 1.50 mm
+carrier + hardware with 0.5 mm reserve, static triangle intersections: []
+boards + parts with 0.5 mm reserve, static triangle intersections: []
+body_fl axis 9.9872 28.6665 min bore vertex radius 1.75
+body_fr axis 9.9872 -28.6665 min bore vertex radius 1.75
+body_bl axis -9.9872 28.6665 min bore vertex radius 1.75
+body_br axis -9.9872 -28.6665 min bore vertex radius 1.75
+Not modelled: real servos, plugs and cables, electronics beyond the height budget, battery, seated lids, loads or tolerance stack.

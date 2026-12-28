@@ -1,0 +1,1 @@
+PASS: firmware PWM and Hall map, four switch paths, enable loop, expansion and monitor nets
