@@ -1,5 +1,26 @@
 # Bori quadruped on ROS 2 Lyrical
 
+## DS3218 PRO and IMU development
+
+Use this branch for the DS3218 PRO model, BNO085 integration and Pi software tests.
+
+[Controller designs, quote-only Gerbers and IMU mounting](hardware/BORI.md)
+
+### Raspberry Pi 5 baseline
+
+Ubuntu 26.04 ARM64, ROS 2 Lyrical, 4 GB RAM and PyBullet 3.2.7. The DS3218 checkout at `073ebc1` with the look-up test correction built 12 packages. The project test scripts passed 31 unit tests, nine keyboard tests, serial loopback, 0.132 m forward travel with stable stop, simulated disturbance rejection and emotes. Plain `colcon test` discovered zero tests.
+
+After the dependencies below are installed, use a foreground Bash shell. On this Pi the native GUI failed during a contact query. The separate keyboard viewer worked.
+
+```bash
+MAKEFLAGS=-j1 CMAKE_BUILD_PARALLEL_LEVEL=1 ./tools/bori build
+./tools/bori test
+./tools/bori verify
+./tools/bori drive
+```
+
+The viewer needs a graphical session. Press T to stand after auto-rest. Keep hardware disarmed until physical calibration and protection checks are complete.
+
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
 ## Offline voice control in PyBullet

@@ -7,6 +7,8 @@ source /opt/ros/lyrical/setup.bash
 export ROS_AUTOMATIC_DISCOVERY_RANGE="${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}"
 py="${BORI_PYTHON:-$root/.venv/bin/python}"
 if [[ "$1" = build ]]; then
+    # colcon can pass its own parallel job count to Make on low-memory boards.
+    export MAKEFLAGS="${MAKEFLAGS:--j1}"
     export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-1}"
     colcon build --executor sequential --base-paths "$root" "${@:2}"
     exit

@@ -55,7 +55,7 @@ def run(path, name, balance=True, frames=None):
         contacts=pb.getContactPoints(sim.robot,floor)
         rows.append([t,p[2],r,y,*heights,len(contacts),any(c[3]==-1 for c in contacts),p[1]])
         if frames is not None and k>=0 and k%16==0:
-            frames.append(frame(sim,dict(shake='Handshake',beg='Seated beg',jump='Jump',dance='Dance')[name]))
+            frames.append(frame(sim,dict(lookup='Look up',shake='Handshake',beg='Seated beg',jump='Jump',dance='Dance')[name]))
     a=np.array(rows)
     print(name,balance,'z range',a[:,1].min(),a[:,1].max(),'max angles',abs(a[:,2:4]).max(axis=0),'end',a[-1,:4],'air',sum(a[240:,8]==0),'rms',np.mean(a[240:,2:4]**2)**.5)
     return a
@@ -81,8 +81,14 @@ if __name__=='__main__':
                 assert not a[:,9].any()
             elif name=='beg':
                 assert ((a[:,4]>.09)&(a[:,5]>.09)&(a[:,3]<-14)).sum()>180
-            else:
+            elif name=='lookup':
+                hold=a[(a[:,0]>=1.) & (a[:,0]<=2.)]
+                assert np.median(hold[:,3]) < -5 and abs(hold[:,2]).max()<5
+                assert (hold[:,8]>0).all() and not a[:,9].any()
+            elif name=='jump':
                 assert max(a[:,1])>.175 and (a[240:,8]==0).sum()>=4
+            else:
+                raise AssertionError(f'Untested action {name}')
         on,off=[run(path,'push',enabled) for enabled in (True,False)]
         assert np.linalg.norm(on[240:,2:4])<np.linalg.norm(off[240:,2:4])
         if frames:
