@@ -1,8 +1,8 @@
 # Bori quadruped on ROS 2 Lyrical
 
-## DS3218 PRO and IMU development
+## Stable ROS 2 simulation baseline
 
-Use this branch for the DS3218 PRO model, BNO085 integration and Pi software tests.
+Based on the Pi-tested DS3218 PRO branch. Predictive fall recovery remains on `bori-predictive-recovery`.
 
 [Controller designs, quote-only Gerbers and IMU mounting](hardware/BORI.md)
 
@@ -127,7 +127,7 @@ The Bori simulator now runs on an open plane with 12 modeled DS3218 PRO actuator
 Start with ROS 2 Lyrical and colcon installed, in a fresh Bash session without another Pavlov workspace sourced. Clone once into a new directory.
 
 ```bash
-git clone -b bori-ds3218-imu https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
+git clone -b main https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
 cd bori
 source /opt/ros/lyrical/setup.bash
 sudo apt update
