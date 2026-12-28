@@ -1,4 +1,4 @@
-"""Bori USB protocol v1. Positions in radians, PWM in microseconds."""
+"""Bori USB protocol ST3215-HS. Radians mapped to absolute encoder ticks."""
 import json
 import math
 from pathlib import Path
@@ -18,7 +18,7 @@ def ordered(names, angles):
 
 def load_calibration(path):
     data = json.loads(Path(path).read_text())
-    if data.get('verified') is not True or set(data['joints']) != set(JOINTS):
+    if data.get('model') != 'ST3215-HS' or data.get('verified') is not True or set(data['joints']) != set(JOINTS):
         raise ValueError('Supply a measured and verified calibration for every joint')
     limits = []
     for joint in JOINTS:
@@ -27,7 +27,8 @@ def load_calibration(path):
             raise ValueError(joint)
         lo, hi, start, end = row
         if not (-math.pi <= lo < hi <= math.pi and hi-lo <= math.pi and
-                500 <= start <= 2500 and 500 <= end <= 2500 and start != end):
+                type(start) is int and type(end) is int and
+                0 <= start <= 4095 and 0 <= end <= 4095 and 0 < abs(start-end) <= 2048):
             raise ValueError(joint)
         limits.append(row)
     return limits
@@ -35,7 +36,7 @@ def load_calibration(path):
 
 def calibrate(i, row):
     lo, hi, start, end = row
-    return f'CAL,{i},{lo},{hi},{start},{end},{lo},{hi},{lo},{hi}'
+    return f'STCAL,{i},{lo},{hi},{start},{end}'
 
 
 def target(seq, angles, limits):
@@ -55,3 +56,15 @@ def decode(line):
         if all(map(math.isfinite, values)) and .9 < norm < 1.1:
             return kind, [v/norm for v in values[:4]] + values[4:]
     raise ValueError('Bad telemetry')
+
+
+def feedback(line, limits):
+    tag, *fields = line.split(',')
+    if tag != 'ST' or len(fields) != 5 or not limits:
+        raise ValueError('Bad bus telemetry')
+    sid, tick, dv, temp, current = map(int, fields)
+    if not (1 <= sid <= 12 and 0 <= tick <= 4095 and 0 <= dv <= 255
+            and 0 <= temp <= 255 and 0 <= current <= 65535):
+        raise ValueError('Bad bus feedback range')
+    lo, hi, first, last = limits[sid-1]
+    return sid-1, lo+(tick-first)*(hi-lo)/(last-first), dv/10, temp, current

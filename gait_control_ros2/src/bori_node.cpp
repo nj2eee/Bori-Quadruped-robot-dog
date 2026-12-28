@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
     auto node = std::make_shared<rclcpp::Node>("bori_controller");
     auto prefix = "/" + node->declare_parameter<std::string>("robot_name", "bori_sim") + "/";
     const bool sim = prefix == "/bori_sim/";
-    const double max_x = sim ? .66 : .06;
+    const double max_x = sim ? .65 : .06;
     const double max_y = sim ? .09 : .03;
     const double max_turn = sim ? .80 : .25;
     auto path = node->declare_parameter<std::string>("urdf_path", "");
@@ -136,7 +136,7 @@ int main(int argc, char **argv) {
                          std::clamp(request.linear.y, -.055, .055),
                          std::clamp(request.angular.z, -.5, .5), .45, true);
         } else {
-            gait.advance(dt, request.linear.x, request.linear.y, request.angular.z, .23);
+            gait.advance(dt, request.linear.x, request.linear.y, request.angular.z, sim ? .245 : .23);
         }
         cmd.header.stamp = node->now();
         pub->publish(cmd);

@@ -1,3 +1,5 @@
+> **ST3215-HS branch** — use [S1 serial hardware](st3215_hs/README.md). The PWM projects below are historical and incompatible.
+
 # BORI electronics
 
 Choose one controller layout. All three use a Teensy 4.0 with direct PWM for twelve DS3218 PRO servos and external converters. The Raspberry Pi runs ROS 2.

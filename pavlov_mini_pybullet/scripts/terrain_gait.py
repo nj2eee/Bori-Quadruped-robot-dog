@@ -2,7 +2,7 @@
 import math
 import pybullet as pb
 from skills_sim import pose
-from ds3218 import clip
+from st3215_hs import clip
 
 
 class TerrainGait:
@@ -20,7 +20,7 @@ class TerrainGait:
         self.grade = self.bank = 0.
 
     def step(self, vx, vy=0., turn=0.):
-        # Evaluate at PWM sample times, including the first sample after reset.
+        # Evaluate at 50 Hz terrain planner ticks, including the first sample after reset.
         k = self.m.tick
         if self.command is not None and k*50//240 == (k-1)*50//240:
             return self.command

@@ -1,0 +1,7 @@
+PASS central 159 pins match KiCad netlist. ERC, DRC and parity clean.
+PASS leg 51 pins match KiCad netlist. ERC, DRC and parity clean.
+PASS U1, U3, IMU, gate and bus fanout
+PASS central isolated grid, both mounting positions and 121 point-to-point links
+PASS  16 footprints, two 70 um copper layers, 9 vias
+PASS  No via drill overlaps a component pad
+PASS  J10 return reaches J11–J13 in local bottom fill (0.05 mm grid)

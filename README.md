@@ -1,31 +1,12 @@
-# Bori quadruped on ROS 2 Lyrical
+# BORI • ST3215-HS | ROS 2 Lyrical
 
-## Predictive recovery in simulation
+This branch builds on the predictive recovery branch and inherits the DS3218 project’s keyboard modes, emotes, OLED and sound effects, offline voice control, yellow ball tracking, camera terrain cues and coordinated twist. The actuator interface now targets twelve serial ST3215-HS servos. Use a fresh workspace. The default simulation has no motor output.
 
-This branch adds simulated fall protection. The Raspberry Pi results below apply to the DS3218 baseline only.
+* [Ubuntu quick start](#ubuntu-2604-quick-start) and [keyboard controls](#keyboard-driving-in-utm)
+* [UTM results and limitations](docs/st3215/README.md) including 0.471 m/s fixed-step and 0.410 m/s live ROS averages on level ground
+* [S1 KiCad and perfboard options](hardware/st3215_hs/README.md) and [Teensy commissioning plan](firmware/README.md)
 
-[Controller designs, quote-only Gerbers and IMU mounting](hardware/BORI.md)
-
-### Raspberry Pi 5 baseline
-
-Ubuntu 26.04 ARM64, ROS 2 Lyrical, 4 GB RAM and PyBullet 3.2.7. The DS3218 checkout at `073ebc1` with the look-up test correction built 12 packages. The project test scripts passed 31 unit tests, nine keyboard tests, serial loopback, 0.132 m forward travel with stable stop, simulated disturbance rejection and emotes. Plain `colcon test` discovered zero tests.
-
-After the dependencies below are installed, use a foreground Bash shell. On this Pi the native GUI failed during a contact query. The separate keyboard viewer worked.
-
-```bash
-MAKEFLAGS=-j1 CMAKE_BUILD_PARALLEL_LEVEL=1 ./tools/bori build
-./tools/bori test
-./tools/bori verify
-./tools/bori drive
-```
-
-The viewer needs a graphical session. Press T to stand after auto-rest. Keep hardware disarmed until physical calibration and protection checks are complete.
-
-This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
-
-## Rev A reference design
-
-[KiCad 10 project, render, BOM and external wiring](hardware/bori_pwm/README.md) for the Teensy 4.0 and twelve DS3218 PRO servos. Both converters remain external. Revision A is a review prototype pending fuse selection and physical validation.
+**Simulation tested only. Hold fabrication and powered assembly.** S1 needs fuse selection, bench qualification and mechanical fit checks. PWM wiring and calibrations are incompatible. Fast running, autonomous recovery and tricks remain simulation experiments. The inherited GIFs and course measurements illustrate the earlier robot model.
 
 ## Predictive bracing and automatic recovery
 
@@ -33,7 +14,7 @@ This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse ki
 
 The PyBullet simulator automatically interrupts driving and tricks when it detects a fall.
 This works in pilot, listen, ball and course modes. The separate stationary twist
-experiments and the physical servo bridge remain unchanged. Follow state changes
+experiments and the physical servo bridge do not run recovery. Follow state changes
 on `/bori_sim/recovery` in the simulator's ROS domain.
 
 * **Predict** — project tilt 140 ms ahead using the simulated IMU orientation
@@ -71,11 +52,11 @@ roll torque for 100 ms, then leaves the robot to recover on motor commands alone
 Peak tilt reached 178°. The node remained upright for another second after
 verification. GIF export needs Pillow and DejaVu Sans.
 
-On the flat plane at 2.5 kg and 6 V, all 15 roll initializations (±75°, ±90°,
+On the flat plane at 2.5 kg and 12 V, all 15 roll initializations (±75°, ±90°,
 ±105°, ±125°, ±140°, ±160°, ±170° and 180°) and six signed disturbances
 (±6, ±7 and ±8 N·m for 100 ms) finished upright. The initial poses settle
 under gravity for one second before detection starts. At ±6 N·m the guarded
-runs peaked at about 39° and 40° versus over 174° without protection.
+runs peaked at about 38° and 39° versus over 174° without protection.
 Stronger pushes still caused falls. These deterministic trials were used to
 tune the maneuver. They do not establish a general success rate.
 
@@ -178,9 +159,9 @@ The Pi uses the calibrated HP camera for motion and terrain cues. The simulation
 
 [Calibration, operating limits and test results](docs/hp-imu.md) cover the optional ROS 2 controller. It estimates slope on a straight test lane with visible parallel borders, flags repeated step edges, and trims leg extension from BNO085 roll, pitch and angular velocity. Stair candidates stop walking. Physical validation is pending. The earlier PyBullet course uses privileged terrain data and cannot predict this controller’s hardware performance.
 
-## DS3218 PRO and simulated IMU balance
+## ST3215-HS and simulated IMU balance
 
-The Bori simulator now runs on an open plane with 12 modeled DS3218 PRO actuators. The measured speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. See [validation and limitations](VALIDATION.md). The firmware and hardware movement limits are unchanged.
+The simulator uses a 2.5 kg Pavlov Mini model with an approximate 12 V torque-speed envelope, quantized position targets and simulated IMU feedback. The chassis and servo mounts still need physical verification. See the [simulation report](docs/st3215/README.md).
 
 ![Bori performing a handshake, seated beg and small hop in PyBullet](docs/bori-actions.gif)
 
@@ -189,7 +170,7 @@ The Bori simulator now runs on an open plane with 12 modeled DS3218 PRO actuator
 Start with ROS 2 Lyrical and colcon installed, in a fresh Bash session without another Pavlov workspace sourced. Clone once into a new directory.
 
 ```bash
-git clone -b bori-predictive-recovery https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
+git clone -b bori-st3215-hs https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
 cd bori
 source /opt/ros/lyrical/setup.bash
 sudo apt update
@@ -263,7 +244,7 @@ Press **P** to put Bori on the moving board for 14 simulation seconds. It pitche
 
 ### Terrain gait and leveling
 
-The course uses a 240 ms diagonal gait with 55 mm stride and up to 35 mm paw lift. Each PWM update samples ground height under four planned paw locations. The legs shorten on higher ground and extend on lower ground to target a horizontal torso. IMU feedback corrects residual tilt and heading. The ROS velocity inputs scale stride, so they do not specify measured ground speed. This controller generates joint targets in the simulator only. Real hardware would need foothold sensing or estimation in addition to the BNO085.
+The course uses a 240 ms diagonal gait with 55 mm stride and up to 35 mm paw lift. Each simulated command update samples ground height under four planned paw locations. The legs shorten on higher ground and extend on lower ground to target a horizontal torso. IMU feedback corrects residual tilt and heading. The ROS velocity inputs scale stride, so they do not specify measured ground speed. This controller generates joint targets in the simulator only. Real hardware would need foothold sensing or estimation in addition to the BNO085.
 
 UTM PyBullet DIRECT results with the 2.5 kg model at 6 V, one normal-speed run per route. Peak angles are absolute world-frame values after one second of settling. Each crossing includes braking and one second to settle.
 
@@ -314,7 +295,7 @@ source /opt/ros/lyrical/setup.bash
 source install/setup.bash
 .venv/bin/python tools/test_course.py
 .venv/bin/python tools/test_course.py --speed .16
-.venv/bin/python tools/test_course.py --speed .66
+.venv/bin/python tools/test_course.py --speed .65
 ```
 
 ## Keyboard driving in UTM
@@ -323,11 +304,11 @@ Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the nativ
 
 | Forward keys | Mode | Approximate simulated speed |
 |---|---|---|
-| Ctrl + W | Slow | 4.1 cm/s |
-| W | Walk | 9.7 cm/s |
-| Shift + W | Run | 39.7 cm/s |
+| Ctrl + W | Slow | 4.25 cm/s |
+| W | Walk | 10.2 cm/s |
+| Shift + W | Run | 47.1 cm/s |
 
-Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if both modifiers are down. Turning, strafing or reversing reduces the run command. Run uses a faster diagonal gait. The table shows measured straight-line speeds on level ground in fixed-step trials. See [speed tests](VALIDATION.md#speed-tests) for limits and repeatability.
+Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if both modifiers are down. Turning, strafing or reversing reduces the run command. Run uses a faster diagonal gait. The table shows measured straight-line speeds on level ground in fixed-step trials. See [speed tests](docs/st3215/README.md) for limits and repeatability.
 
 ### Four-legged sit
 
@@ -382,9 +363,9 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## How the launch works
 
 - `bori_bringup/launch/bori.launch.py` selects exactly one of sim, sensors or hardware. The first uses /bori_sim, the last two use /bori.
-- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.23 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.66 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock. Supplying camera_calibration enables the experimental IMU and camera controller. Without it the original open-loop gait remains active.
-- `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU and contact only.
-- [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, DS3218 Pro 180° PWM and four Hall sensors. The ST3215-HS serial bus servo requires a different driver.
+- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.245 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.65 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock. Supplying camera_calibration enables the experimental IMU and camera controller. Without it the original open-loop gait remains active.
+- `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The serial bridge adds servo_positions and servo_feedback to the IMU and contact streams.
+- [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, ST3215-HS bus and four Hall sensors.
 - The earlier controller remains available through `ros2 launch gait_control_ros2 gait_control.launch.py` in the pavlov_mini namespace. Its gait files, sequence services and calibration scripts belong to that separate experimental path. Do not run its calibration tool or a second joint publisher against the Bori bridge. Gazebo is a passive model demo. Navigation, camera, face, and LiDAR are outside the walking test.
 
 ## Source and design references

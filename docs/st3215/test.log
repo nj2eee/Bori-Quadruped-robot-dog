@@ -1,0 +1,31 @@
+pybullet build time: Nov  7 2026 20:29:34
+................................
+----------------------------------------------------------------------
+Ran 32 tests in 0.162s
+
+OK
+[INFO] [1798469437.872849673] [bori_bridge]: Disarmed. Calibration loaded.
+[ERROR] [1798469438.075808079] [bori_bridge]: Lost sensor or command stream, or excessive tilt
+[ERROR] [1798469438.077738879] [bori_bridge]: Command outside calibrated limits
+PASS: calibration, telemetry, enable interlock, stale and invalid command shutdown
+[INFO] [launch]: All log files can be found below /home/nj2/.ros/log/2026-12-28-14-50-38-467449-bacend-9833
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [bori_controller-1]: process started with pid [9836]
+[INFO] [python-2]: process started with pid [9837]
+[bori_controller-1] [INFO] [1798469438.522468533] [gait_control.kinematics]: Successfully parsed URDF file
+[python-2] pybullet build time: Nov  7 2026 20:29:34
+[python-2] [INFO] [1798469439.100213280] [pavlov_mini_pybullet_node]: PyBullet simulation running in DIRECT mode
+speed 0.0 xyz (-0.026162344742823987, 4.6524870782003514e-05, 0.15967611533449513) contacts [True, True, True, True]
+speed 0.05 xyz (0.04060118817818766, 0.0013406749121830713, 0.15911551102953625) contacts [True, False, False, True]
+speed 0.05 xyz (0.11435715509508688, 0.00417903292650613, 0.15838825204530182) contacts [False, False, True, True]
+speed None xyz (0.12351822893607953, 0.002392501637331423, 0.15956162599518467) contacts [True, True, True, True]
+speed None xyz (0.12130728014492899, 0.0024068029341296504, 0.15964629051415108) contacts [True, False, True, True]
+speed 0.0 xyz (0.1127880811760974, 0.002361425039332639, 0.15965022179682464) contacts [True, True, True, True]
+speed 0.0 xyz (0.108874441750376, 0.0022755417042466344, 0.1596601194939046) contacts [True, True, True, True]
+PASS: forward travel 0.141 m and stable stop
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [python-2]: sending signal 'SIGINT' to process[python-2]
+[INFO] [bori_controller-1]: sending signal 'SIGINT' to process[bori_controller-1]
+[bori_controller-1] [INFO] [1798469456.370426691] [rclcpp]: signal_handler(signum=2)
+[INFO] [bori_controller-1]: process has finished cleanly [pid 9836]
+[INFO] [python-2]: process has finished cleanly [pid 9837]

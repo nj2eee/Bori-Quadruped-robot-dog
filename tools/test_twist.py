@@ -1,4 +1,4 @@
-"""Paired input tests and physical paw displacement on the DS3218 model."""
+"""Paired input tests and physical paw displacement on the ST3215-HS model."""
 from test_actions import (np, pb, pybullet_data, Path, tempfile, get_package_share_directory,
                           PavlovMiniSim, Actuators)
 from paired_twist import PairedTwist

@@ -9,7 +9,7 @@ from ament_index_python.packages import get_package_share_directory
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'pavlov_mini_pybullet/scripts'))
 from pavlov_mini_sim import PavlovMiniSim
-from ds3218 import Actuators
+from st3215_hs import Actuators
 from fall_guard import FallGuard, attitude
 
 

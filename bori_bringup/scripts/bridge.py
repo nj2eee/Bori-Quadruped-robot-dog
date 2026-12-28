@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""USB bridge for the Bori PWM sketch. Never arms on startup."""
+"""USB bridge for the Bori ST3215-HS sketch. Never arms on startup."""
 import time
 import serial
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Imu, JointState
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, Float64MultiArray
 from pavlov_mini_msgs.msg import ContactDetection
 from pavlov_mini_msgs.srv import ConnectServos
-from protocol import ordered, calibrate, load_calibration, target, decode
+from protocol import ordered, calibrate, load_calibration, target, decode, feedback, JOINTS
 
 
 class Bridge(Node):
@@ -25,16 +25,19 @@ class Bridge(Node):
         self.buffer = bytearray()
         self.seq = 0
         self.armed = False
+        self.active = False
+        self.bus_state = self.create_publisher(JointState, 'servo_positions', 12)
+        self.bus_diag = self.create_publisher(Float64MultiArray, 'servo_feedback', 12)
         self.upright = False
         self.stamps = dict.fromkeys(('IMU', 'CONTACT', 'SET'), float('-inf'))
         self.usb.reset_input_buffer()
         self.exchange('DISABLE', 'ACK,DISABLE', 2)
-        self.exchange('PING', 'PONG,1')
+        self.exchange('PING', 'PONG,ST3215-HS')
         for i, row in enumerate(self.limits or []):
-            self.exchange(calibrate(i, row), f'ACK,CAL,{i}')
+            self.exchange(calibrate(i, row), f'ACK,STCAL,{i}')
         self.create_timer(.01, self.poll)
         self.armed_pub = self.create_publisher(Bool, 'armed', 1)
-        self.create_timer(.05, lambda: self.armed_pub.publish(Bool(data=self.armed and self.ready())))
+        self.create_timer(.05, lambda: self.armed_pub.publish(Bool(data=self.active and self.armed and self.ready())))
         self.get_logger().info('Disarmed. ' + ('Calibration loaded.' if path else 'Sensors only.'))
 
     def send(self, line):
@@ -60,7 +63,16 @@ class Bridge(Node):
             return
         raw, _, self.buffer = self.buffer.partition(b'\n')
         line = raw.decode('ascii').strip()
+        if line == 'ACTIVE,1':
+            self.active = self.armed
+        if line.startswith('ST,'):
+            i, angle, volts, temp, raw = feedback(line, self.limits)
+            msg = JointState(name=[JOINTS[i]], position=[angle])
+            msg.header.stamp = self.get_clock().now().to_msg()
+            self.bus_state.publish(msg)
+            self.bus_diag.publish(Float64MultiArray(data=[float(i+1), volts, float(temp), float(raw)]))
         if line.startswith('ERR,'):
+            self.armed = self.active = False
             raise ValueError(line)
         if line.startswith(('IMU,', 'CONTACT,')):
             kind, data = decode(line)
@@ -85,7 +97,7 @@ class Bridge(Node):
         return bool(self.limits and self.upright and time.monotonic()-min(self.stamps.values()) < .15)
 
     def off(self):
-        self.armed = False
+        self.armed = self.active = False
         self.stamps['SET'] = float('-inf')
         self.exchange('DISABLE', 'ACK,DISABLE')
 
@@ -93,6 +105,8 @@ class Bridge(Node):
         if not req.connect:
             self.off()
             res.result = True
+        elif self.armed:
+            res.result = self.active and self.ready()
         elif self.ready():
             self.exchange('ENABLE', 'ACK,ENABLE')
             self.armed = True
@@ -118,8 +132,13 @@ class Bridge(Node):
         for _ in range(64):
             if not self.usb.in_waiting and b'\n' not in self.buffer:
                 break
-            msg = self.receive()
-            if self.armed and (msg == 'READY,1' or (msg or '').startswith('STATUS,0,')):
+            try:
+                msg = self.receive()
+            except ValueError as exc:
+                self.off()
+                self.get_logger().error(str(exc))
+                return
+            if self.armed and (msg == 'READY,ST3215-HS' or (msg or '').startswith('STATUS,0,')):
                 self.off()
                 break
         if self.armed and not self.ready():

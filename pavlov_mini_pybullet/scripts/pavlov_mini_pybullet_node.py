@@ -18,7 +18,7 @@ from paired_twist import PairedTwist, PavlovLook
 from sensor_msgs.msg import Joy, Imu, JointState, LaserScan
 
 from bori_modes import velocity
-from ds3218 import Actuators
+from st3215_hs import Actuators
 from fall_guard import FallGuard
 from terrain_gait import TerrainGait
 from terrain import TiltBoard, Course, course_view, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
@@ -98,7 +98,7 @@ class PavlovMiniPybullet(Node):
         self.last_contact = [-100]*4
         if robot_name == 'bori_sim':
             self.motors = Actuators(self.sim,
-                self.declare_parameter('servo_voltage',6.).value,
+                self.declare_parameter('servo_voltage',12.).value,
                 self.declare_parameter('mass_kg',2.5).value,
                 self.declare_parameter('balance',True).value)
             self.create_service(SetGait,'/bori_sim/trick',self.trick)

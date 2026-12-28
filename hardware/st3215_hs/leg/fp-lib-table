@@ -1,0 +1,1 @@
+(fp_lib_table (version 7)(lib (name "BORI")(type "KiCad")(uri "${KIPRJMOD}/BORI.pretty")(options "")(descr "BORI Hybrid C1")))

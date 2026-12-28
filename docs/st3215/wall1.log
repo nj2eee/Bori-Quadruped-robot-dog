@@ -1,0 +1,15 @@
+pybullet build time: Nov  7 2026 20:29:34
+[INFO] [launch]: All log files can be found below /home/nj2/.ros/log/2026-12-28-14-53-33-355211-bacend-10171
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [bori_controller-1]: process started with pid [10194]
+[INFO] [python-2]: process started with pid [10195]
+[bori_controller-1] [INFO] [1798469613.424882233] [gait_control.kinematics]: Successfully parsed URDF file
+[python-2] pybullet build time: Nov  7 2026 20:29:34
+[python-2] [INFO] [1798469614.137500448] [pavlov_mini_pybullet_node]: PyBullet simulation running in DIRECT mode
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [python-2]: sending signal 'SIGINT' to process[python-2]
+[INFO] [bori_controller-1]: sending signal 'SIGINT' to process[bori_controller-1]
+[bori_controller-1] [INFO] [1798469623.559344550] [rclcpp]: signal_handler(signum=2)
+[INFO] [bori_controller-1]: process has finished cleanly [pid 10194]
+[INFO] [python-2]: process has finished cleanly [pid 10195]
+ROS wall clock 0.3916 m/s, drift 0.0214 m, tilt 1.76 deg, rest 0.0044 m

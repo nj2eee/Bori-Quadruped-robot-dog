@@ -1,3 +1,5 @@
+> **Archived DS3218 test results.** See the [ST3215-HS report](docs/st3215/README.md) for this branch.
+
 # DS3218 PRO simulation validation
 
 ## Speed tests

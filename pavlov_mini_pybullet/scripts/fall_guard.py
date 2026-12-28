@@ -81,8 +81,8 @@ class FallGuard:
         if self.state == 'rock':
             # Shift support asymmetrically, then fold both legs on the high side.
             # Reclassify from the IMU after settling, never assume it worked.
-            # Allow another 62.5 ms of leverage on the one permitted retry.
-            if self.age <= (190 if self.rocks == 1 else 205):
+            # Allow another 104 ms of leverage on the one permitted retry.
+            if self.age <= (180 if self.rocks == 1 else 205):
                 left = (1.5,2.34,-.54) if self.age <= 110 else (.75,2.25,-2.1)
                 return self.angles(left,(-.75,2.25,-2.1))
             self.phase('brace')

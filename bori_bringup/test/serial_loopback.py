@@ -27,7 +27,7 @@ def test():
                 line = raw.decode().strip()
                 seen.append(line)
                 fields = line.split(',')
-                ack = 'PONG,1' if line == 'PING' else 'ACK,'+','.join(fields[:2])
+                ack = 'PONG,ST3215-HS' if line == 'PING' else 'ACK,'+','.join(fields[:2])
                 if fields[0] == 'SET':
                     io.write(b'IMU,0,0,0,1,0,0,0,0,0,0\nCONTACT,1,0,0,1\n')
                 io.write((ack+'\n').encode())
@@ -35,12 +35,12 @@ def test():
     threading.Thread(target=device, daemon=True).start()
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'mock.json'
-        path.write_text(json.dumps(dict(verified=True,joints=dict.fromkeys(JOINTS,[-1,1,1200,1800]))))
+        path.write_text(json.dumps(dict(model="ST3215-HS",verified=True,joints=dict.fromkeys(JOINTS,[-1,1,1200,1800]))))
         rclpy.init(args=['--ros-args','-p','port:='+os.ttyname(slave),'-p','calibration:='+str(path)])
         b = Bridge()
         arm = lambda: b.enable(SimpleNamespace(connect=True), SimpleNamespace()).result
         assert not arm()
-        assert len([x for x in seen if x.startswith('CAL,')]) == 12
+        assert len([x for x in seen if x.startswith('STCAL,')]) == 12
         msg = JointState(name=list(JOINTS),position=[0.]*12)
         b.command(msg)
         assert arm() and seen[-1] == 'ENABLE'

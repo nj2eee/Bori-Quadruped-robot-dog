@@ -164,10 +164,10 @@ class Modes(unittest.TestCase):
                 self.assertFalse(motion.ready)
 
     def test_dashboard(self):
-        for mods, expected in [([], .16), ([pg.K_RSHIFT], .66), ([pg.K_LCTRL], .08),
+        for mods, expected in [([], .16), ([pg.K_RSHIFT], .65), ([pg.K_LCTRL], .08),
                                ([pg.K_RCTRL,pg.K_LSHIFT], .08), ([pg.K_SPACE], 0.)]:
             self.assertEqual(drive.control({pg.K_w,*mods})[1].linear.x, expected)
-        self.assertLess(drive.control({pg.K_w,pg.K_q,pg.K_LSHIFT})[1].linear.x,.66)
+        self.assertLess(drive.control({pg.K_w,pg.K_q,pg.K_LSHIFT})[1].linear.x,.65)
 
     def test_camera(self):
         node = SimpleNamespace(camera='follow',course=True,station=1,reposition=Mock())
@@ -201,9 +201,9 @@ class Modes(unittest.TestCase):
                 setattr(api, 'B3G_'+name, getattr(pb,'B3G_'+name))
             api.KEY_IS_DOWN = pb.KEY_IS_DOWN
             api.KEY_WAS_TRIGGERED = pb.KEY_WAS_TRIGGERED
-            for keys, expected in [([ord('w')],.16),([pb.B3G_SHIFT,ord('W')],.66),
+            for keys, expected in [([ord('w')],.16),([pb.B3G_SHIFT,ord('W')],.65),
                                    ([pb.B3G_CONTROL,pb.B3G_UP_ARROW],.08),([],0.),
-                                   ([pb.B3G_SHIFT,pb.B3G_UP_ARROW],.66),([32],0.)]:
+                                   ([pb.B3G_SHIFT,pb.B3G_UP_ARROW],.65),([32],0.)]:
                 api.getKeyboardEvents.return_value = dict.fromkeys(keys,pb.KEY_IS_DOWN)
                 node.vel.reset_mock()
                 PavlovMiniPybullet.keys(node)

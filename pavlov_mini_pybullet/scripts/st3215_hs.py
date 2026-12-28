@@ -1,4 +1,4 @@
-"""DS3218 PRO 180 degree simulation. No serial or hardware output."""
+"""ST3215-HS 12 V position-mode simulation. No serial or hardware output."""
 import math
 import pybullet as pb
 
@@ -8,8 +8,8 @@ def clip(x, bound):
 
 
 class Actuators:
-    def __init__(self, sim, voltage=6., mass=2.5, balance=True):
-        if not 5 <= voltage <= 6.8 or not 1 <= mass <= 5:
+    def __init__(self, sim, voltage=12., mass=2.5, balance=True):
+        if voltage != 12. or not 1 <= mass <= 5:
             raise ValueError('Outside model range')
         self.body = sim.robot
         self.ids = sim.index_revolute_joints
@@ -23,9 +23,10 @@ class Actuators:
             if info[0]:
                 pb.changeDynamics(self.body,i,mass=info[0]*scale,
                                   localInertiaDiagonal=[x*scale for x in info[2]])
-        fraction = (voltage-5)/1.8
-        self.stall = (21+2.5*fraction)*.0980665
-        self.omega = math.pi/3*((1-fraction)/.12+fraction/.10)
+        # Waveshare ST3215-HS endpoints at regulated 12 V. The torque
+        # curve and tracking gain are approximations, not measured dynamics.
+        self.stall = 20*.0980665
+        self.omega = 106*math.tau/60
         self.balance = balance
         self.tick = 0
         self.held = None
@@ -66,16 +67,16 @@ class Actuators:
     def step(self, targets, stabilize=True):
         if self.tick%2 == 0:
             self.sample()
-        # 50 Hz zero-order hold on a 240 Hz physics clock.
-        if self.held is None or self.tick*50//240 != (self.tick-1)*50//240:
+        # 100 Hz synchronous bus command hold on a 240 Hz physics clock.
+        if self.held is None or self.tick*100//240 != (self.tick-1)*100//240:
             angles = self.stabilize(targets) if self.balance and stabilize else targets
             if self.held is None:
                 self.held = list(angles)
             for i,(target,(low,high)) in enumerate(zip(angles,self.limits)):
                 if not math.isfinite(target):
                     raise ValueError('Non-finite joint target')
-                if abs(target-self.held[i]) >= math.pi*3/2000:
-                    self.held[i] = min(high,max(low,target))
+                tick = math.tau/4096
+                self.held[i] = min(high,max(low,round(target/tick)*tick))
         self.tick += 1
         rates, forces = [], []
         for goal,(position,speed,_,_) in zip(self.held,pb.getJointStates(self.body,self.ids)):

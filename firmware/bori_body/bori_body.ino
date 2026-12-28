@@ -6,7 +6,7 @@
 
 #include "SparkFun_BNO080_Arduino_Library.h"
 #include "configuration.h"
-#include "actuator.h"
+#include "st_bus.h"
 #include "FeetContactDetector.h"
 
 // USB-serial protocol for the ROS 2 adapter on the Raspberry Pi.
@@ -16,16 +16,38 @@ namespace {
 constexpr uint32_t kCommandTimeoutMs = 250;
 constexpr size_t kMaxLineLength = 255;
 
-const char* const kJointNames[NUM_MOTORS] = {
-    "hip1_fl", "hip2_fl", "knee_fl",
-    "hip1_fr", "hip2_fr", "knee_fr",
-    "hip1_bl", "hip2_bl", "knee_bl",
-    "hip1_br", "hip2_br", "knee_br"};
-const int kServoPins[NUM_MOTORS] = {2, 1, 0, 5, 4, 3, 8, 7, 6, 11, 10, 9};
 const int kFootPins[4] = {23, 22, 21, 20};
 const int kServoPowerPin = 14;
 
-Actuator* servomotors[NUM_MOTORS];
+st::Calibration limits[NUM_MOTORS];
+uint16_t targets[NUM_MOTORS], startPositions[NUM_MOTORS];
+constexpr unsigned kRunSense=3;
+bool running=false;
+uint32_t poweredAt=0, lastBus=0;
+uint8_t nextServo=0;
+
+static void transmit(const st::Frame &f){
+  Serial1.write(f.b,f.n);
+  Serial1.flush(); // transmitterEnable releases the bus after the last stop bit
+}
+
+static bool readRegisters(uint8_t id,uint8_t reg,uint8_t len,uint8_t *out){
+  if(len>15) return false;
+  Serial1.clear();
+  st::Frame f(id,2);
+  f.add(reg); f.add(len); f.finish(); transmit(f);
+  uint8_t rx[21];
+  unsigned n=0;
+  const uint32_t start=micros();
+  while(n<len+6u && micros()-start<1800){
+    int v=Serial1.read();
+    if(v>=0) rx[n++]=v;
+  }
+  if(n!=len+6u || !st::valid(rx,n,id))return false;
+  memcpy(out,rx+5,len);
+  return true;
+}
+
 BNO080 imuSensor;
 FeetContactDetector stanceFl(kFootPins[0]);
 FeetContactDetector stanceFr(kFootPins[1]);
@@ -79,17 +101,21 @@ static bool parseUnsignedToken(const char* token, uint32_t* value) {
 static uint8_t calibratedCount() {
   uint8_t count = 0;
   for (uint8_t i = 0; i < NUM_MOTORS; ++i) {
-    if (servomotors[i] != nullptr && servomotors[i]->isServoCalibrated()) ++count;
+    if (limits[i].valid()) ++count;
   }
   return count;
 }
 
+// Apply the same tilt interlock before raising the gate and while running.
+static bool orientationSafe() {
+  return haveOrientation && millis()-lastOrientationMs <= 150 &&
+         1.f-2.f*(imuQuaternionX*imuQuaternionX+imuQuaternionY*imuQuaternionY) > .70f;
+}
+
 static void disarmActuators(bool watchdogTrip) {
-  // Remove power first, then detach the PWM outputs.
   digitalWrite(kServoPowerPin, LOW);
-  for (uint8_t i = 0; i < NUM_MOTORS; ++i) {
-    if (servomotors[i] != nullptr) servomotors[i]->disconnect();
-  }
+  running=false;
+  digitalWrite(13,watchdogTrip);
   if (actuatorsEnabled && watchdogTrip) ++watchdogTrips;
   actuatorsEnabled = false;
   haveCommand = false;
@@ -100,9 +126,56 @@ static void sendError(const char* reason) {
   Serial.println(reason);
 }
 
+static void busFault(const char *reason){
+  disarmActuators(true);
+  sendError(reason);
+}
+
+static void busStep(){
+  if(!actuatorsEnabled) return;
+  if(!digitalRead(kRunSense)) return busFault("STOP_OPEN");
+  const uint32_t now=millis();
+  if(now-poweredAt<500 || now-lastBus<10) return;
+  lastBus=now;
+  uint8_t data[15],mode,torque;
+  uint8_t id=nextServo+1;
+  if(!running && nextServo==0){
+    transmit(st::torque(false));
+    delayMicroseconds(100);
+  }
+  if(!running && (!readRegisters(id,33,1,&mode) || mode!=0))
+    return busFault("ID_OR_MODE");
+  if(!readRegisters(id,40,1,&torque) || torque!=(running?1:0))
+    return busFault("TORQUE_STATE");
+  if(!readRegisters(id,56,15,data)) return busFault("NO_FEEDBACK");
+  int pos=data[0]+256*data[1];
+  if(pos>4095 || data[6]<105 || data[6]>120 || data[7]>=60 || data[9])
+    return busFault("SERVO_STATUS");
+  if(abs(pos-int(targets[nextServo]))>(running?400:100))
+    return busFault("TRACKING");
+  Serial.printf("ST,%u,%d,%u,%u,%u\n",unsigned(id),pos,unsigned(data[6]),
+                unsigned(data[7]),unsigned(data[13]+256*data[14]));
+  if(!running) startPositions[nextServo]=pos;
+  nextServo=(nextServo+1)%NUM_MOTORS;
+  if(!running && nextServo!=0) return;
+  if(!digitalRead(kRunSense)) return busFault("STOP_OPEN");
+  if(!running){
+    for(unsigned i=0;i<NUM_MOTORS;i++)
+      if(abs(int(startPositions[i])-int(targets[i]))>100) return busFault("START_MOVED");
+  }
+  transmit(st::goals(targets));
+  if(!running){
+    delayMicroseconds(150);
+    if(!digitalRead(kRunSense)) return busFault("STOP_OPEN");
+    transmit(st::torque(true));
+    running=true;
+    Serial.println("ACTIVE,1");
+  }
+}
+
 static void handleCalibration(char** tokens, uint8_t count) {
-  // CAL,index,min_cal,max_cal,min_pulse_us,max_pulse_us,min_pos,max_pos,min_limit,max_limit
-  if (count != 10) {
+  // STCAL,index,lo_rad,hi_rad,first_tick,last_tick
+  if (count != 6) {
     sendError("CAL_FIELDS");
     return;
   }
@@ -111,25 +184,23 @@ static void handleCalibration(char** tokens, uint8_t count) {
     return;
   }
   uint32_t index = 0;
-  float values[8];
+  float values[4];
   if (!parseUnsignedToken(tokens[1], &index) || index >= NUM_MOTORS) {
     sendError("CAL_INDEX");
     return;
   }
-  for (uint8_t i = 0; i < 8; ++i) {
+  for (uint8_t i = 0; i < 4; ++i) {
     if (!parseFloatToken(tokens[i + 2], &values[i])) {
       sendError("CAL_VALUE");
       return;
     }
   }
-  if (!servomotors[index]->configureCalibration(
-          values[0], values[1], values[2], values[3], values[4], values[5],
-          values[6], values[7])) {
+  if (!limits[index].set(values[0],values[1],values[2],values[3])) {
     sendError("CAL_RANGE");
     return;
   }
   haveCommand = false;
-  Serial.print("ACK,CAL,");
+  Serial.print("ACK,STCAL,");
   Serial.println(index);
 }
 
@@ -150,12 +221,12 @@ static void handleJointCommand(char** tokens, uint8_t count) {
   float positions[NUM_MOTORS];
   for (uint8_t i = 0; i < NUM_MOTORS; ++i) {
     if (!parseFloatToken(tokens[i + 2], &positions[i]) ||
-        !servomotors[i]->acceptsPosition(positions[i])) {
+        !limits[i].accepts(positions[i])) {
       sendError("SET_POSITION_RANGE");
       return;
     }
   }
-  for (uint8_t i = 0; i < NUM_MOTORS; ++i) servomotors[i]->setPosition(positions[i]);
+  for (uint8_t i = 0; i < NUM_MOTORS; ++i) targets[i]=limits[i].ticks(positions[i]);
   haveCommand = true;
   lastCommandMs = millis();
   lastSequence = sequence;
@@ -177,19 +248,22 @@ static void handleSerialLine(char* line) {
   }
 
   if (strcmp(tokens[0], "PING") == 0 && count == 1) {
-    Serial.println("PONG,1");
-  } else if (strcmp(tokens[0], "CAL") == 0) {
+    Serial.println("PONG,ST3215-HS");
+  } else if (strcmp(tokens[0], "STCAL") == 0) {
     handleCalibration(tokens, count);
   } else if (strcmp(tokens[0], "SET") == 0) {
     handleJointCommand(tokens, count);
   } else if (strcmp(tokens[0], "ENABLE") == 0 && count == 1) {
-    if (!haveOrientation || millis()-lastOrientationMs > 150 ||
+    if (!orientationSafe() ||
         calibratedCount() != NUM_MOTORS || !haveCommand ||
         (millis() - lastCommandMs) > kCommandTimeoutMs) {
       sendError("ENABLE_NOT_READY");
       return;
     }
-    for (uint8_t i = 0; i < NUM_MOTORS; ++i) servomotors[i]->connect();
+    if(actuatorsEnabled || digitalRead(kRunSense)) {sendError("ARM_STATE");return;}
+    digitalWrite(13,LOW);
+    poweredAt=millis();
+    nextServo=0;
     digitalWrite(kServoPowerPin, HIGH);
     actuatorsEnabled = true;
     Serial.println("ACK,ENABLE");
@@ -202,7 +276,7 @@ static void handleSerialLine(char* line) {
 }
 
 static void receiveSerial() {
-  while (Serial.available() > 0) {
+  for (unsigned budget=256; budget && Serial.available()>0; --budget) {
     const char incoming = static_cast<char>(Serial.read());
     if (incoming == '\n') {
       if (serialLineOverflow) {
@@ -233,6 +307,11 @@ static void sampleImu() {
   float z = imuSensor.getQuatK(), w = imuSensor.getQuatReal();
   float norm2 = x*x + y*y + z*z + w*w;
   if (!isfinite(norm2) || norm2 < 0.81f || norm2 > 1.21f) return;
+  const float scale = 1.f / sqrtf(norm2);
+  x *= scale;
+  y *= scale;
+  z *= scale;
+  w *= scale;
   haveOrientation = true;
   lastOrientationMs = millis();
   imuQuaternionX = x;
@@ -297,10 +376,10 @@ void setup() {
   // Set the power gate low before initializing any peripherals.
   pinMode(kServoPowerPin, OUTPUT);
   digitalWrite(kServoPowerPin, LOW);
-  for (uint8_t i = 0; i < NUM_MOTORS; ++i) {
-    servomotors[i] = new Actuator(kJointNames[i], kServoPins[i]);
-  }
-
+  pinMode(13,OUTPUT);
+  pinMode(kRunSense,INPUT_PULLDOWN);
+  Serial1.begin(1000000);
+  Serial1.transmitterEnable(2);
   Serial.begin(115200);
   const uint32_t serialWaitStarted = millis();
   while (!Serial && (millis() - serialWaitStarted) < 1000) {}
@@ -316,21 +395,16 @@ void setup() {
 
   lastPublishMs = millis();
   lastStatusMs = millis();
-  Serial.println("READY,1");
+  Serial.println("READY,ST3215-HS");
 }
 
 void loop() {
-  const uint32_t nowUs = micros();
-  static uint32_t previousUs = nowUs;
-  const float dt = static_cast<float>(nowUs - previousUs) / 1000000.0f;
-  previousUs = nowUs;
-
   receiveSerial();
-  if (actuatorsEnabled && ((millis() - lastCommandMs) > kCommandTimeoutMs ||
-                           millis()-lastOrientationMs > 150)) {
+  if (actuatorsEnabled && (!orientationSafe() ||
+                           millis()-lastCommandMs > kCommandTimeoutMs)) {
     disarmActuators(true);
   }
-  for (uint8_t i = 0; i < NUM_MOTORS; ++i) servomotors[i]->run(dt);
+  busStep();
   sampleImu();
   publishRobotData();
   publishStatus();
