@@ -1,5 +1,9 @@
 # Bori quadruped on ROS 2 Lyrical
 
+## Basic walking and keyboard control
+
+After the smoke test, use `./tools/bori drive` on a desktop. Hold W to walk, release to stop and press Space to stop immediately.
+
 This branch combines Bori's ROS 2 packages with Pavlov Mini geometry, inverse kinematics, print files and electronics references. The default launch runs PyBullet with **no serial port or motor output**. Physical bring-up is separate and requires measured calibration.
 
 ## Ubuntu 26.04 quick start
@@ -12,7 +16,7 @@ cd bori
 source /opt/ros/lyrical/setup.bash
 sudo apt update
 sudo apt install python3-colcon-common-extensions python3-venv python3-dev build-essential \
-  python3-numpy python3-scipy python3-serial libeigen3-dev ros-lyrical-eigen3-cmake-module \
+  python3-pygame python3-numpy python3-scipy python3-serial libeigen3-dev ros-lyrical-eigen3-cmake-module \
   ros-lyrical-urdf ros-lyrical-tf2-eigen ros-lyrical-tf2-geometry-msgs \
   ros-lyrical-tf2-ros ros-lyrical-ros-base
 python3 -m venv --system-site-packages .venv
