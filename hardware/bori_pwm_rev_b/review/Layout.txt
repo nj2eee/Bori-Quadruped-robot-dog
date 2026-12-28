@@ -1,0 +1,7 @@
+PASS  Rev A footprints, outline, holes, logo, BOM, pin map and 56 high-current positive servo segments
+PASS  97 footprints, two 70 um copper layers, 135 vias
+PASS  No via drill overlaps a component pad
+PASS  J10 return reaches J11–J13 in local bottom fill (0.05 mm grid)
+PASS  J20 return reaches J21–J23 in local bottom fill (0.05 mm grid)
+PASS  J30 return reaches J31–J33 in local bottom fill (0.05 mm grid)
+PASS  J40 return reaches J41–J43 in local bottom fill (0.05 mm grid)

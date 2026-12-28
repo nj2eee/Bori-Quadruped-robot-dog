@@ -1,0 +1,35 @@
+References,Quantity,Part or value,Footprint,Population,Requirements
+BZ1,1,3V active,Buzzer_D12_P7.6,Fit,Polarized 3.3 V active buzzer. 12 mm body 7.6 mm pitch. Verify supply budget.
+C1 C3,2,100n,C0805,Fit,X7R ceramic
+C4,1,100n 50V,C0805,Fit,Differential shunt filter. X7R.
+C2,1,10u 10V,C0805,Fit,X7R ceramic
+J10 J20 J30 J40,4,Leg feed,Cable_2x2mm,Fit,Cable pads. Two 2 mm holes at 5 mm pitch. Provide external strain relief.
+U2,1,INA226AIDGS,DGS10,Fit,TI INA226AIDGSR. DGS-10. Address 0x40. External Kelvin shunt.
+F10 F20 F30 F40,4,SELECT 1206,Fuse1206V,HOLD,HOLD. Select fuse rating and clearing curve after inrush and fault tests. Never bridge.
+J6,1,SHUNT_SENSE,Header_1x2H,Fit,Two adjacent pins at positive pack potential. Use insulated polarized harness.
+J1,1,STOP_NC,Header_1x2H,Fit,Normally closed auxiliary contact only. No motor current.
+J14 J24 J34 J44,4,Hall header,Header_1x3V,Fit,2.54 mm straight header
+J11 J12 J13 J21 J22 J23 J31 J32 J33 J41 J42 J43,12,Servo header,Header_1x3V,Fit,1x03 straight 2.54 mm. Select square posts rated for real servo peak current.
+J2,1,BNO085,Header_1x4H,Fit,2.54 mm straight header
+J5,1,GPIO,Header_1x4H,Fit,2.54 mm straight header
+J3,1,I2C_AUX,Header_1x4H,Fit,2.54 mm straight header
+J4,1,UART4,Header_1x4H,Fit,2.54 mm straight header
+D3,1,AMBER,LED0805,Fit,Low-current LED. Cathode pad 1.
+D2,1,GREEN,LED0805,Fit,Low-current LED. Cathode pad 1.
+D4,1,RED,LED0805,Fit,Low-current LED. Cathode pad 1.
+R8,1,100k,R0805,Fit,1% resistor
+R6 R7,2,10R,R0805,Fit,Matched 0.1% Kelvin input filter resistors.
+R2 R5 R10 R20 R30 R40,6,10k,R0805,Fit,1% resistor
+R15 R25 R35 R45,4,10k DNP,R0805,DNP,Hall pull-ups. Leave unpopulated for analog outputs.
+R12 R13 R14 R22 R23 R24 R32 R33 R34 R42 R43 R44 R50 R52,14,1k,R0805,Fit,1% resistor
+R51,1,2k2,R0805,Fit,1% resistor
+R1,1,330R,R0805,Fit,1% resistor
+R11 R21 R31 R41,4,47k,R0805,Fit,1% resistor
+R3 R4,2,4k7,R0805,Fit,I2C pull-up. Check parallel resistance of IMU and expansion modules before fitting.
+C10 C20 C30 C40,4,470u 16V,Radial_D8_P3.5,Fit,Low ESR radial 8 mm diameter 3.5 mm pitch. Positive on left. Check height.
+D10 D20 D30 D40,4,SMBJ6.0A,SMB,Fit,Unidirectional TVS. Band on switched positive. Verify actual clamp and pulse energy.
+Q10 Q20 Q30 Q40,4,AO4407A,SO8_0,Fit,P-channel SOIC-8. Match pin 1 dot. Opposite orientations within each pair.
+Q11 Q21 Q31 Q41,4,AO4407A,SO8_1,Fit,P-channel SOIC-8. Match pin 1 dot. Opposite orientations within each pair.
+D1,1,1N4148W,SOD123,Fit,SOD-123 flyback. Cathode to 3V3.
+Q1 Q12 Q22 Q32 Q42,5,2N7002,SOT23,Fit,SOT-23 G/S/D. Verify conduction at worst-case gate voltage.
+U1,1,Teensy_4.0,Teensy40_Sockets,Fit,PJRC Teensy 4.0 plus two 1x14 2.54 mm sockets. Power via USB only.

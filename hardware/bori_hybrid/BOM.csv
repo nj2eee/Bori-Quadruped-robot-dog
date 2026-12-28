@@ -1,0 +1,66 @@
+Location,Reference,Count for one robot,Component,Package or implementation,Status,Assembly note
+leg,F10,4,SELECT 1206,Fuse1206V,HOLD,HOLD. Select fuse rating and clearing curve after inrush and fault tests. Never bridge.
+leg,J10,4,Leg feed,Cable_2x2mm,Fit,Cable pads. Two 2 mm holes at 5 mm pitch. Provide external strain relief.
+leg,Q10,4,AO4407A,SO8_0,Fit,P-channel SOIC-8. Match pin 1 dot. Opposite orientations within each pair.
+leg,Q11,4,AO4407A,SO8_1,Fit,P-channel SOIC-8. Match pin 1 dot. Opposite orientations within each pair.
+leg,C10,4,470u 16V,Radial_D8_P3.5,Fit,Low ESR radial 8 mm diameter 3.5 mm pitch. Positive on left. Check height.
+leg,D10,4,SMBJ6.0A,SMB,Fit,Unidirectional TVS. Band on switched positive. Verify actual clamp and pulse energy.
+leg,R10,4,10k,R0805,Fit,1% resistor
+leg,R11,4,47k,R0805,Fit,1% resistor
+leg,Q12,4,2N7002,SOT23,Fit,SOT-23 G/S/D. Verify conduction at worst-case gate voltage.
+leg,J11,4,Servo header,Header_1x3V,Fit,1x03 straight 2.54 mm. Select square posts rated for real servo peak current.
+leg,R12,4,1k,R0805,Fit,1% resistor
+leg,J12,4,Servo header,Header_1x3V,Fit,1x03 straight 2.54 mm. Select square posts rated for real servo peak current.
+leg,R13,4,1k,R0805,Fit,1% resistor
+leg,J13,4,Servo header,Header_1x3V,Fit,1x03 straight 2.54 mm. Select square posts rated for real servo peak current.
+leg,R14,4,1k,R0805,Fit,1% resistor
+leg,J15,4,H1 H2 K EN G,Header 1x5 2.54 mm,Fit,Signal harness only. Mark pin 1.
+central,U1,1,Teensy_4.0,Teensy40_Sockets,Fit,PJRC Teensy 4.0 plus two 1x14 2.54 mm sockets. Power via USB only.
+central,J101,1,FL LEG,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,J14,1,Hall header,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,R15,1,10k DNP,R0805,DNP,Hall pull-ups. Leave unpopulated for analog outputs.
+central,J102,1,FR LEG,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,J24,1,Hall header,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,R25,1,10k DNP,R0805,DNP,Hall pull-ups. Leave unpopulated for analog outputs.
+central,J103,1,BL LEG,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,J34,1,Hall header,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,R35,1,10k DNP,R0805,DNP,Hall pull-ups. Leave unpopulated for analog outputs.
+central,J104,1,BR LEG,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,J44,1,Hall header,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,R45,1,10k DNP,R0805,DNP,Hall pull-ups. Leave unpopulated for analog outputs.
+central,J1,1,STOP_NC,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,J2,1,BNO085,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,J3,1,I2C_AUX,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,J4,1,UART4,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,J5,1,GPIO,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables.
+central,R1,1,330R,R0805,Fit,1% resistor
+central,R2,1,10k,R0805,Fit,1% resistor
+central,R3,1,4k7,R0805,Fit,I2C pull-up. Check parallel resistance of IMU and expansion modules before fitting.
+central,R4,1,4k7,R0805,Fit,I2C pull-up. Check parallel resistance of IMU and expansion modules before fitting.
+central,C1,1,100n,C0805,Fit,X7R ceramic
+central,C2,1,10u 10V,C0805,Fit,X7R ceramic
+central,U2,1,INA226AIDGS,VSSOP-10 on DIP10 adapter,Fit,0.50 mm pitch to two 2.54 mm rows 7.62 mm apart. Preserve 1:1 pin order.
+central,C3,1,100n,C0805,Fit,X7R ceramic
+central,R5,1,10k,R0805,Fit,1% resistor
+central,R6,1,10R,R0805,Fit,Matched 0.1% Kelvin input filter resistors.
+central,R7,1,10R,R0805,Fit,Matched 0.1% Kelvin input filter resistors.
+central,C4,1,100n 50V,C0805,Fit,Differential shunt filter. X7R.
+central,J6,1,SHUNT_SENSE,2.54 mm wire posts or soldered pigtail,Fit,Use pin schedule. Strain relieve all cables. Protect both Kelvin leads at source.
+central,BZ1,1,3V active,Buzzer_D12_P7.6,Fit,Polarized 3.3 V active buzzer. 12 mm body 7.6 mm pitch. Verify supply budget.
+central,Q1,1,2N7002,SOT-23 on SIP3 adapter,Fit,"G, S, D left to right. Check actual adapter."
+central,D1,1,1N4148W,SOD123,Fit,SOD-123 flyback. Cathode to 3V3.
+central,R8,1,100k,R0805,Fit,1% resistor
+central,R50,1,1k,R0805,Fit,1% resistor
+central,D2,1,GREEN,Low current 3 mm THT LED,Fit,"Pin 1 cathode, 2 anode."
+central,R51,1,2k2,R0805,Fit,1% resistor
+central,D3,1,AMBER,Low current 3 mm THT LED,Fit,"Pin 1 cathode, 2 anode."
+central,R52,1,1k,R0805,Fit,1% resistor
+central,D4,1,RED,Low current 3 mm THT LED,Fit,"Pin 1 cathode, 2 anode."
+installation,,4,C1 power board,,Review,Order 5 for one spare
+installation,,1,FR4 isolated pad perfboard,,Review,"14 x 26 holes, 2.54 mm"
+installation,,1,Insulating carrier,,Review,96 x 68 x 2 mm
+installation,,10,M2 insulating standoff set,,Review,"6 mm body, 3.5 mm max outside diameter at PCB"
+installation,,4,M3 spacer sets,,Review,3 mm gap above floor. Verify body fastener length
+installation,,4,5-way harness,,Review,1:1 to J15. Insulated and polarized
+installation,,4,6 V branch pairs,,Review,Separate positive and heavy return. External branch fuse
+installation,,1,Protected supply harness,,Review,"See README for disconnect, shunt, converters, fuses and protection"
