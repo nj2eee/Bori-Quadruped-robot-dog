@@ -1,0 +1,8 @@
+Ran 9 tests in 0.011s
+OK
+Run: 0.3570 m/s, peak tilt 2.30 deg, lateral 0.0400 m
+PASS: forward travel 2.142 m and stable stop
+Run: 0.3619 m/s, peak tilt 2.12 deg, lateral 0.0291 m
+PASS: forward travel 2.171 m and stable stop
+Run: 0.3592 m/s, peak tilt 1.93 deg, lateral 0.0417 m
+PASS: forward travel 2.155 m and stable stop

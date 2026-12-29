@@ -1,6 +1,69 @@
-# BORI | Standard DS3218 versus PRO
+# BORI | Performance trot for 12 standard DS3218 servos
 
 ## Speed tests
+
+Ubuntu ARM64 in UTM, ROS 2 Lyrical, PyBullet DIRECT. Shift + W now requests
+0.56 in simulation. The straight trot transitions over 300 ms to a 210 ms
+period, 58% stance, 170 mm nominal depth and 14 mm lift. The vertical foot
+trajectory lags the horizontal phase by 7.5% of a cycle. The 2.5 kg mass,
+6 V assumptions, motor limits, IMU loop and hardware limits are unchanged.
+The sampler uses numeric periods for legacy tests. Use --performance in
+speed_sweep.py to exercise the new compiled preset.
+
+| Across eight starts | Original 6 s | Performance 6 s | Performance 15 s |
+|---|---:|---:|---:|
+| Forward speed, mean (m/s) | 0.25725 | 0.35514 | 0.36774 |
+| Slowest start (m/s) | 0.2376 | 0.3519 | 0.3658 |
+| Worst tilt (degrees) | 2.10 | 2.81 | 2.81 |
+| Maximum lateral excursion (cm) | 3.77 | 4.17 | 8.45 |
+| Maximum explicit braking travel (cm) | 4.00 | 4.56 | 4.48 |
+| Positive mechanical work per metre (J/m) | 15.279 | 8.512 | 8.059 |
+| Joint torque RMS (N·m) | 0.6515 | 0.5815 | 0.5763 |
+
+The 6 s mean improved 38.1%, with 44.3% less estimated positive work per
+metre. Tilt and stopping distance increased. Use the earlier acceptance
+criteria below plus a 3° peak tilt ceiling for promotion. Raw CSV PASS
+marks the original envelope. The summary tool also applies the 3° gate.
+At each 240 Hz step during the forward command we sum positive motor torque
+times angular velocity across 12 joints, integrate and divide by net forward
+distance. Torque RMS spans all joints and forward steps within each trial.
+Values are averaged over starts. These measures exclude idle draw, motor losses,
+gearbox friction and the stop. They cannot predict battery life or thermal safety.
+
+[UTM records](tools/trot-results/) include first (4 s) and fine (5 s)
+single-start screens. Next, phase, offset and tall use 6 s. Long and long2
+use 15 s. Each begins with 1 s stationary and ends with 2 s stopping.
+The 0.58 input / 60% stance candidate drifted 10.81 cm in one longer run.
+The selected 0.56 input / 58% stance gave more lateral margin than the faster
+0.58 input / 58% stance. This is a finite search on a level plane.
+
+All eight [compiled runs](tools/trot-results/compiled.csv) matched the selected
+rows in tall.csv. All 16 slow and walk starts passed. Three [real-time ROS runs](tools/trot-results/ros-checks.txt)
+averaged 0.359 m/s over nominal six-second commands with stable stops.
+Nine keyboard tests, the [actions, push and terrain-assisted board checks](tools/trot-results/regression.txt)
+passed. Terrain traversal, prolonged endurance and physical operation were not
+tested for the new gait.
+
+### Reproduce the selected comparison
+
+From the project root after building, sourcing install/setup.bash and activating
+the PyBullet environment, run in a fresh output directory.
+
+```bash
+root=$PWD
+cd "$(mktemp -d)"
+python3 "$root/tools/tune_trot.py" base.csv
+python3 "$root/tools/tune_trot.py" chosen.csv --params .56 .21 .58 .17 .014 .075 0
+python3 "$root/tools/tune_trot.py" extended.csv --seconds 15 --params .56 .21 .58 .17 .014 .075 0
+python3 "$root/tools/trot_summary.py" base.csv chosen.csv extended.csv
+python3 "$root/tools/speed_sweep.py" --performance --speeds .56 --phases 0 .125 .25 .375 .5 .625 .75 .875
+```
+
+For real-time checks start a fresh flat simulator with ./tools/bori sim and
+run python3 bori_bringup/scripts/check_walk.py --run in a second sourced shell
+in the same isolated ROS domain. Use a fresh simulator for each repetition.
+
+## Historical comparison at 8bddc19 before performance tuning
 
 In Ubuntu ARM64 on UTM, PyBullet DIRECT with ROS 2 Lyrical, the fastest qualifying
 standard gait averaged **0.25725 m/s**, 35.2% below the PRO. This is the best of
@@ -29,7 +92,7 @@ braking ≤12 cm, last-second displacement ≤2.5 cm and at least six contact
 transitions per foot. Braking excludes the 350 ms command timeout.
 
 [Replaying the PRO input on standard motors](tools/pwm-results/controls.csv)
-passed only 3/8 starts. Slow and walk passed 8/8 each. Shift + W uses 0.50 in
+passed only 3/8 starts. Slow and walk passed 8/8 each. The previous Shift + W used 0.50 in
 simulation only. The hardware command limits and firmware are unchanged.
 
 ## IMU stabilization

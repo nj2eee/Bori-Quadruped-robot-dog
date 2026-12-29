@@ -11,7 +11,16 @@ class BoriGait {
     Kinematics ik;
     const std::array<std::string, 4> legs{"fl","fr","bl","br"};
     double phase, vx = 0, vy = 0, yaw = 0, lift = 0;
-    static constexpr double stance = .62;
+public:
+    // Only the simulator and the offline sampler opt into a fast trot.
+    struct Trot {
+        double duty = .62, depth = .15, clearance = .014, delay = 0., offset = 0.;
+    } trot;
+    static constexpr double run_input = .56;
+    static constexpr double run_period = .21;
+    static constexpr Trot performance{.58, .170, .014, .075, 0.};
+private:
+    double blend = 0.;
 public:
     sensor_msgs::msg::JointState cmd;
     explicit BoriGait(const std::string& path, double initial = 0)
@@ -38,6 +47,10 @@ public:
         double amplitude = std::min(1., (std::hypot(vx,vy)+.1*std::abs(yaw))/.02);
         lift += alpha*(amplitude-lift);
         double period = .56 + (fast_period-.56)*std::clamp((std::abs(vx)-.16)/.10,0.,1.);
+        // Blend gradually so the robot can brake back to the normal stance.
+        double weight = low ? 0. : std::clamp((forward-.20)/.14,0.,1.);
+        blend += std::clamp(weight-blend, -dt/.30, dt/.30);
+        double stance = .62 + blend*(trot.duty-.62);
         phase = std::fmod(phase+dt/period,1.);
         for (int i=0; i<4; ++i) {
             double p = std::fmod(phase + ((i==1 || i==2) ? .5 : 0.),1.);
@@ -49,6 +62,13 @@ public:
             double x = step*(vx-yaw*side*.094);
             double y = side*.040 + step*(vy+yaw*(i<2 ? .092 : -.092));
             double z = (low ? -.10 : -.15) + (low ? .009 : .014)*lift*std::pow(std::sin(PI*swing),2);
+            if (blend > 0. && !low) {
+                double foot_phase = std::fmod(p+1.-blend*trot.delay,1.);
+                double swing_z = std::max(0., (foot_phase-stance)/(1-stance));
+                double clearance = .014 + blend*(trot.clearance-.014);
+                z = -.15 - blend*(trot.depth-.15) + clearance*lift*std::pow(std::sin(PI*swing_z),2);
+                x += blend*trot.offset;
+            }
             z += trim[i];
             Eigen::Vector3f angles;
             if (!ik.IK_leg_fromRef(legs[i], Eigen::Vector3f(x,y,z), &angles))

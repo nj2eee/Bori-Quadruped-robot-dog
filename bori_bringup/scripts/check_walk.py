@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run only against Bori simulation. Measure the physics engine, not commanded odometry."""
 import math
+import argparse
 import time
 import rclpy
 from geometry_msgs.msg import PoseStamped, Twist
@@ -11,7 +12,11 @@ from protocol import ordered
 
 
 def main():
-    rclpy.init()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--run', action='store_true', help='Exercise the straight simulation sprint')
+    args, ros_args = parser.parse_known_args()
+    rclpy.init(args=ros_args)
+    peak = {'tilt': 0., 'lateral': 0.}
     node = rclpy.create_node('check_walk', namespace='/bori_sim')
     vel = node.create_publisher(Twist, 'vel_cmd', 1)
     client = node.create_client(SetGait, 'set_gait')
@@ -28,6 +33,9 @@ def main():
                 states.add(stance)
         if topic == 'ground_truth':
             q = msg.pose.orientation
+            cosine = 1 - 2*(q.x*q.x+q.y*q.y)
+            peak['tilt'] = max(peak['tilt'], math.degrees(math.acos(max(-1., min(1., cosine)))))
+            peak['lateral'] = max(peak['lateral'], abs(msg.pose.position.y))
             if msg.pose.position.z < .09 or 1 - 2*(q.x*q.x+q.y*q.y) < .85:
                 raise RuntimeError('Lost upright stance')
         latest[topic] = (time.monotonic(), msg)
@@ -68,8 +76,11 @@ def main():
         gait('stop')
         start = run(3, 0.)
         gait('walk')
-        run(3, .05)
-        end = run(3, .05)
+        speed = .56 if args.run else .05
+        run(3, speed)
+        end = run(3, speed)
+        if args.run:
+            run(1, 0.)
         if not all(len(states) == 2 for states in contacts):
             raise RuntimeError('Missing contact transitions')
         run(1.5, None)
@@ -80,7 +91,13 @@ def main():
         gait('stop')
         settled = run(2, 0.)
         rest = run(1, 0.)
-        if abs(end[1]-start[1]) > .05 or end[0]-start[0] < .08 or math.dist(rest, settled) > .025:
+        if args.run:
+            print('Run: %.4f m/s, peak tilt %.2f deg, lateral %.4f m' %
+                  ((end[0]-start[0])/6, peak['tilt'], peak['lateral']))
+            if (peak['tilt'] > 3 or peak['lateral'] > .1 or end[0]-start[0] < 1.8
+                    or math.dist(rest, settled) > .025):
+                raise RuntimeError('Run outside stability envelope')
+        elif abs(end[1]-start[1]) > .05 or end[0]-start[0] < .08 or math.dist(rest, settled) > .025:
             raise RuntimeError('Expected forward travel and a stable stop')
         print('PASS: forward travel %.3f m and stable stop' % (end[0]-start[0]))
     finally:

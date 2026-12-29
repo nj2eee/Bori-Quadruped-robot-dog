@@ -16,10 +16,11 @@ from ds3218 import Actuators
 from pavlov_mini_sim import PavlovMiniSim
 
 
-def trial(path, speed, period, phase, seconds, model='standard', balance=True):
+def trial(path, speed, period, phase, seconds, model='standard', balance=True, profile=None):
     sampler = Path(get_package_prefix('gait_control_ros2'))/'lib/gait_control_ros2/bori_sample'
     inputs = '0 0 0\n'*100 + f'{speed} 0 0\n'*(seconds*100) + '0 0 0\n'*200
-    result = subprocess.run([sampler,path,str(phase),str(period)], input=inputs,
+    args = [sampler, path, str(phase), str(period), *map(str, profile or ())]
+    result = subprocess.run(args, input=inputs,
                             capture_output=True, text=True)
     if result.returncode == 2:
         return 'invalid_target'
@@ -38,6 +39,7 @@ def trial(path, speed, period, phase, seconds, model='standard', balance=True):
     motors = Actuators(sim, model=model, balance=balance)
     steps = 240*seconds
     positions = []
+    work = squared_torque = 0.
     min_z, tilt, heading = 1.,0.,0.
     changes = np.zeros(4,int)
     prev = np.zeros(4,bool)
@@ -45,6 +47,10 @@ def trial(path, speed, period, phase, seconds, model='standard', balance=True):
         motors.step(targets[tick*100//240])
         pb.stepSimulation()
         pos,q = pb.getBasePositionAndOrientation(sim.robot)
+        if profile is not None and 240 <= tick < 240+steps:
+            for _, rate, _, torque in pb.getJointStates(sim.robot, motors.ids):
+                work += max(0., torque*rate)/240
+                squared_torque += torque**2
         positions.append(pos)
         min_z = min(min_z,pos[2])
         tilt = max(tilt,math.degrees(math.acos(np.clip(1-2*(q[0]**2+q[1]**2),-1,1))))
@@ -62,7 +68,11 @@ def trial(path, speed, period, phase, seconds, model='standard', balance=True):
     passed = (np.isfinite(track).all() and distance > 0 and min_z >= .12 and tilt <= 15
               and heading <= 10 and drift <= .10 and brake <= .12 and rest <= .025
               and min(changes) >= seconds)
-    return f'{"PASS" if passed else "FAIL"},{distance/seconds:.4f},{drift:.4f},{tilt:.2f},{heading:.2f},{min_z:.3f},{brake:.4f},{rest:.4f},{min(changes)}'
+    metrics = f'{"PASS" if passed else "FAIL"},{distance/seconds:.4f},{drift:.4f},{tilt:.2f},{heading:.2f},{min_z:.3f},{brake:.4f},{rest:.4f},{min(changes)}'
+    if profile is not None:
+        cost = work/distance if distance > 0 else float('inf')
+        metrics += f',{cost:.4f},{math.sqrt(squared_torque/(steps*len(motors.ids))):.4f}'
+    return metrics
 
 
 def main():
@@ -73,7 +83,11 @@ def main():
     parser.add_argument('--seconds',type=int,default=6)
     parser.add_argument('--model',choices=['standard','pro'],default='standard')
     parser.add_argument('--no-balance',action='store_true')
+    parser.add_argument('--performance',action='store_true',
+                        help='Use the compiled simulator trot instead of --periods')
     args = parser.parse_args()
+    if args.performance:
+        args.periods = ['performance']
     pkg = Path(get_package_share_directory('pavlov_mini_description'))
     xml = (pkg/'urdf/pavlov_mini.urdf').read_text()
     pb.connect(pb.DIRECT)

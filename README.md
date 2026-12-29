@@ -2,7 +2,7 @@
 
 ## Twelve standard DS3218 servos and simulated IMU feedback
 
-This branch defaults to the standard 180° DS3218 in PyBullet. **Shift + W** now requests 0.50 with a 0.23 s fast period. The best eight-start mean was **0.257 m/s** versus **0.397 m/s** for the PRO at its own preset. See [the paired UTM tests](VALIDATION.md#speed-tests) for limitations and raw results.
+**Shift + W** uses the performance trot in the flat PyBullet simulator. Eight starts averaged **0.355 m/s** compared with 0.257 m/s on the standard branch. The estimated positive joint work fell from 15.28 to 8.51 J/m. Peak tilt and braking travel increased slightly. [See the UTM benchmark and limitations](VALIDATION.md#speed-tests).
 
 The 6 V motor limits are estimates. Hardware output limits and firmware are unchanged. Earlier Pi, terrain and feature measurements below are historical PRO results unless specifically marked standard.
 
@@ -129,7 +129,7 @@ The Bori simulator now runs on an open plane with 12 modeled standard DS3218 act
 Start with ROS 2 Lyrical and colcon installed, in a fresh Bash session without another Pavlov workspace sourced. Clone once into a new directory.
 
 ```bash
-git clone -b bori-ds3218-standard https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
+git clone -b bori-ds3218-performance https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
 cd bori
 source /opt/ros/lyrical/setup.bash
 sudo apt update
@@ -265,7 +265,7 @@ Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the nativ
 |---|---|---|
 | Ctrl + W | Slow | 4.1 cm/s |
 | W | Walk | 9.6 cm/s |
-| Shift + W | Run | 25.7 cm/s |
+| Shift + W | Run | 35.5 cm/s |
 
 Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if both modifiers are down. Turning, strafing or reversing reduces the run command. Run uses a faster diagonal gait. The table shows measured straight-line speeds on level ground in fixed-step trials. See [speed tests](VALIDATION.md#speed-tests) for limits and repeatability.
 
@@ -322,7 +322,7 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## How the launch works
 
 - `bori_bringup/launch/bori.launch.py` selects exactly one of sim, sensors or hardware. The first uses /bori_sim, the last two use /bori.
-- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.23 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.50 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock. Supplying camera_calibration enables the experimental IMU and camera controller. Without it the original open-loop gait remains active.
+- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.21 s at simulated running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.56 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock. Supplying camera_calibration enables the experimental IMU and camera controller. Without it the original open-loop gait remains active.
 - `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU and contact only.
 - [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, DS3218 Pro 180° PWM and four Hall sensors. The ST3215-HS serial bus servo requires a different driver.
 - The earlier controller remains available through `ros2 launch gait_control_ros2 gait_control.launch.py` in the pavlov_mini namespace. Its gait files, sequence services and calibration scripts belong to that separate experimental path. Do not run its calibration tool or a second joint publisher against the Bori bridge. Gazebo is a passive model demo. Navigation, camera, face, and LiDAR are outside the walking test.
