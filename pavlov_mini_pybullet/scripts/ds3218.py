@@ -1,4 +1,4 @@
-"""DS3218 PRO 180 degree simulation. No serial or hardware output."""
+"""DS3218 standard or PRO 180 degree simulation. No serial or hardware output."""
 import math
 import pybullet as pb
 
@@ -8,7 +8,7 @@ def clip(x, bound):
 
 
 class Actuators:
-    def __init__(self, sim, voltage=6., mass=2.5, balance=True):
+    def __init__(self, sim, voltage=6., mass=2.5, balance=True, model='standard'):
         if not 5 <= voltage <= 6.8 or not 1 <= mass <= 5:
             raise ValueError('Outside model range')
         self.body = sim.robot
@@ -23,9 +23,16 @@ class Actuators:
             if info[0]:
                 pb.changeDynamics(self.body,i,mass=info[0]*scale,
                                   localInertiaDiagonal=[x*scale for x in info[2]])
-        fraction = (voltage-5)/1.8
-        self.stall = (21+2.5*fraction)*.0980665
-        self.omega = math.pi/3*((1-fraction)/.12+fraction/.10)
+        if model == 'standard':
+            # Vendor endpoints at 6.8 V. Linear voltage scaling is an estimate.
+            self.stall = 20 * .0980665 * voltage / 6.8
+            self.omega = math.pi / 3 / .17 * voltage / 6.8
+        elif model == 'pro':
+            fraction = (voltage-5)/1.8
+            self.stall = (21+2.5*fraction)*.0980665
+            self.omega = math.pi/3*((1-fraction)/.12+fraction/.10)
+        else:
+            raise ValueError('Unknown DS3218 model')
         self.balance = balance
         self.tick = 0
         self.held = None

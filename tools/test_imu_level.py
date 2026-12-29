@@ -1,4 +1,5 @@
 """Moving support with only IMU feedback to the installed ROS controller."""
+import argparse
 import os
 import time
 import subprocess
@@ -9,14 +10,14 @@ import rclpy
 from sensor_msgs.msg import Imu, JointState
 
 
-def trial(path, node, pub, commands, assisted):
+def trial(path, node, pub, commands, assisted, model):
     pb.resetSimulation()
     pb.setGravity(0,0,-9.8)
     ground = pb.loadURDF('plane.urdf')
     board = TiltBoard()
     x,y,z = board.center
     sim = PavlovMiniSim(str(path),[x,y,z+.17],[0,0,0],ground)
-    motors = Actuators(sim,balance=False)
+    motors = Actuators(sim,balance=False,model=model)
     rest = targets(motors.joints,'shake',0)
     for i,a in zip(motors.ids,rest):
         pb.resetJointState(sim.robot,i,a)
@@ -50,6 +51,10 @@ def trial(path, node, pub, commands, assisted):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--model', choices=('standard','pro'), default='standard')
+    model = parser.parse_args().model
+    print('model', model, flush=True)
     os.environ.update(ROS_DOMAIN_ID='85',ROS_AUTOMATIC_DISCOVERY_RANGE='LOCALHOST')
     binary = Path(get_package_prefix('gait_control_ros2'))/'lib/gait_control_ros2/bori_controller'
     pkg = Path(get_package_share_directory('pavlov_mini_description'))
@@ -67,12 +72,12 @@ def main():
             path.write_text(urdf.read_text().replace('package://pavlov_mini_description/',str(pkg)+'/'))
             pb.connect(pb.DIRECT)
             pb.setAdditionalSearchPath(pybullet_data.getDataPath())
-            base = trial(path,node,pub,commands,False)
+            base = trial(path,node,pub,commands,False,model)
             end = time.monotonic()+6
             while not commands and time.monotonic()<end:
                 rclpy.spin_once(node,timeout_sec=.1)
             assert commands
-            test = trial(path,node,pub,commands,True)
+            test = trial(path,node,pub,commands,True,model)
             assert np.all(test<base), 'No improvement in body leveling'
             pb.disconnect()
     finally:

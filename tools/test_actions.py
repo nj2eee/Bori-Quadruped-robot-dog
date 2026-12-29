@@ -29,13 +29,13 @@ def frame(sim, label):
     return image.quantize(128)
 
 
-def run(path, name, balance=True, frames=None):
+def run(path, name, balance=True, frames=None, model='standard'):
     pb.resetSimulation()
     pb.setGravity(0,0,-9.8)
     floor=pb.loadURDF('plane.urdf')
     pb.changeDynamics(floor,-1,lateralFriction=1.,spinningFriction=.01,rollingFriction=.01)
     sim=PavlovMiniSim(str(path),[0,0,.17],[0,0,0],floor)
-    motors=Actuators(sim,balance=balance)
+    motors=Actuators(sim,balance=balance,model=model)
     rest=targets(motors.joints,'shake',0)
     for i,a in zip(motors.ids,rest):
         pb.resetJointState(sim.robot,i,a)
@@ -70,7 +70,7 @@ if __name__=='__main__':
         path=Path(tmp)/'robot.urdf'
         path.write_text(xml.replace('package://pavlov_mini_description/',str(pkg)+'/'))
         frames=[] if '--gif' in sys.argv else None
-        for name in DURATION:
+        for name in (() if '--push-only' in sys.argv else DURATION):
             a=run(path,name,frames=frames)
             assert abs(a[-1,2:4]).max()<5 and a[-1,1]>.145
             if name=='shake':
@@ -89,9 +89,11 @@ if __name__=='__main__':
                 assert max(a[:,1])>.175 and (a[240:,8]==0).sum()>=4
             else:
                 raise AssertionError(f'Untested action {name}')
-        on,off=[run(path,'push',enabled) for enabled in (True,False)]
-        assert np.linalg.norm(on[240:,2:4])<np.linalg.norm(off[240:,2:4])
+        for model in ('standard','pro'):
+            print('model', model)
+            on,off=[run(path,'push',enabled,model=model) for enabled in (True,False)]
+            assert np.linalg.norm(on[240:,2:4])<np.linalg.norm(off[240:,2:4])
         if frames:
             frames[0].save(sys.argv[sys.argv.index('--gif')+1],save_all=True,
                            append_images=frames[1:],loop=0,duration=70,optimize=False)
-        print('PASS: motion, landing and disturbance rejection')
+        print('PASS: disturbance rejection' if '--push-only' in sys.argv else 'PASS: motion, landing and disturbance rejection')

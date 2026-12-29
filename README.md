@@ -1,8 +1,10 @@
 # Bori quadruped on ROS 2 Lyrical
 
-## DS3218 PRO and IMU development
+## Twelve standard DS3218 servos and simulated IMU feedback
 
-Use this branch for the DS3218 PRO model, BNO085 integration and Pi software tests.
+This branch defaults to the standard 180° DS3218 in PyBullet. **Shift + W** now requests 0.50 with a 0.23 s fast period. The best eight-start mean was **0.257 m/s** versus **0.397 m/s** for the PRO at its own preset. See [the paired UTM tests](VALIDATION.md#speed-tests) for limitations and raw results.
+
+The 6 V motor limits are estimates. Hardware output limits and firmware are unchanged. Earlier Pi, terrain and feature measurements below are historical PRO results unless specifically marked standard.
 
 [Controller designs, quote-only Gerbers and IMU mounting](hardware/BORI.md)
 
@@ -116,9 +118,9 @@ The Pi uses the calibrated HP camera for motion and terrain cues. The simulation
 
 [Calibration, operating limits and test results](docs/hp-imu.md) cover the optional ROS 2 controller. It estimates slope on a straight test lane with visible parallel borders, flags repeated step edges, and trims leg extension from BNO085 roll, pitch and angular velocity. Stair candidates stop walking. Physical validation is pending. The earlier PyBullet course uses privileged terrain data and cannot predict this controller’s hardware performance.
 
-## DS3218 PRO and simulated IMU balance
+## Standard DS3218 and simulated IMU balance
 
-The Bori simulator now runs on an open plane with 12 modeled DS3218 PRO actuators. The measured speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. See [validation and limitations](VALIDATION.md). The firmware and hardware movement limits are unchanged.
+The Bori simulator now runs on an open plane with 12 modeled standard DS3218 actuators. The measured speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. See [validation and limitations](VALIDATION.md). The firmware and hardware movement limits are unchanged.
 
 ![Bori performing a handshake, seated beg and small hop in PyBullet](docs/bori-actions.gif)
 
@@ -127,7 +129,7 @@ The Bori simulator now runs on an open plane with 12 modeled DS3218 PRO actuator
 Start with ROS 2 Lyrical and colcon installed, in a fresh Bash session without another Pavlov workspace sourced. Clone once into a new directory.
 
 ```bash
-git clone -b bori-ds3218-imu https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
+git clone -b bori-ds3218-standard https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
 cd bori
 source /opt/ros/lyrical/setup.bash
 sudo apt update
@@ -235,7 +237,7 @@ source install/setup.bash
 
 ### Earlier flat-ground gait on the course (baseline)
 
-[Measurements](tools/course-results.csv) from 20 fixed-time PyBullet trials in UTM with the DS3218 model. One trial per start and speed. A crossing means 1.90 m of travel from an independent climb or descent start, or 3.90 m on the bank. The test ends if tilt exceeds 35°, centerline deviation exceeds 40 cm or the base drops below 18 cm world height. Time limits are 30 seconds for walking (45 on the longer bank) and 12 seconds for running. There is no steering assistance beyond the existing IMU controller. Each ramp has a 1.20 m horizontal run. Stair tread depth is 20 cm.
+[Measurements](tools/course-results.csv) from 20 fixed-time PyBullet trials in UTM with the earlier PRO model. One trial per start and speed. A crossing means 1.90 m of travel from an independent climb or descent start, or 3.90 m on the bank. The test ends if tilt exceeds 35°, centerline deviation exceeds 40 cm or the base drops below 18 cm world height. Time limits are 30 seconds for walking (45 on the longer bank) and 12 seconds for running. There is no steering assistance beyond the existing IMU controller. Each ramp has a 1.20 m horizontal run. Stair tread depth is 20 cm.
 
 | Obstacle | Walk | Run |
 |---|---|---|
@@ -252,7 +254,7 @@ source /opt/ros/lyrical/setup.bash
 source install/setup.bash
 .venv/bin/python tools/test_course.py
 .venv/bin/python tools/test_course.py --speed .16
-.venv/bin/python tools/test_course.py --speed .66
+.venv/bin/python tools/test_course.py --speed .50
 ```
 
 ## Keyboard driving in UTM
@@ -262,8 +264,8 @@ Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the nativ
 | Forward keys | Mode | Approximate simulated speed |
 |---|---|---|
 | Ctrl + W | Slow | 4.1 cm/s |
-| W | Walk | 9.7 cm/s |
-| Shift + W | Run | 39.7 cm/s |
+| W | Walk | 9.6 cm/s |
+| Shift + W | Run | 25.7 cm/s |
 
 Up works in place of W. Use Control on the Mac keyboard. Ctrl takes priority if both modifiers are down. Turning, strafing or reversing reduces the run command. Run uses a faster diagonal gait. The table shows measured straight-line speeds on level ground in fixed-step trials. See [speed tests](VALIDATION.md#speed-tests) for limits and repeatability.
 
@@ -320,7 +322,7 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## How the launch works
 
 - `bori_bringup/launch/bori.launch.py` selects exactly one of sim, sensors or hardware. The first uses /bori_sim, the last two use /bori.
-- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.23 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.66 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock. Supplying camera_calibration enables the experimental IMU and camera controller. Without it the original open-loop gait remains active.
+- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.23 s at running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.50 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock. Supplying camera_calibration enables the experimental IMU and camera controller. Without it the original open-loop gait remains active.
 - `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU and contact only.
 - [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, DS3218 Pro 180° PWM and four Hall sensors. The ST3215-HS serial bus servo requires a different driver.
 - The earlier controller remains available through `ros2 launch gait_control_ros2 gait_control.launch.py` in the pavlov_mini namespace. Its gait files, sequence services and calibration scripts belong to that separate experimental path. Do not run its calibration tool or a second joint publisher against the Bori bridge. Gazebo is a passive model demo. Navigation, camera, face, and LiDAR are outside the walking test.

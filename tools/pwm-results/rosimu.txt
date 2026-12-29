@@ -1,0 +1,8 @@
+pybullet build time: Nov  7 2026 20:29:34
+model standard
+assisted False peak roll and pitch (deg) [12.17554811 15.32592461] IMU samples 0
+assisted True peak roll and pitch (deg) [ 8.27810328 10.30584566] IMU samples 1400
+pybullet build time: Nov  7 2026 20:29:34
+model pro
+assisted False peak roll and pitch (deg) [12.17188196 15.32594132] IMU samples 0
+assisted True peak roll and pitch (deg) [ 8.29107781 10.31195743] IMU samples 1400

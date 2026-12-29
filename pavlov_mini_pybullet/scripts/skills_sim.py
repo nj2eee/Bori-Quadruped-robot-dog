@@ -93,8 +93,9 @@ def targets(joints, name, t):
             nod = .009 * front * math.sin(2*phase)
             angles = pose(0, .15 + fade*(nod-dip), .13*fade*math.sin(phase))
         elif name == 'jump':
+            # Give the slower standard servo time to extend before the tuck.
             depth = (.15-.047*blend(t,.18,.66)+.067*blend(t,.7,.86)
-                     -.035*blend(t,.93,1.005)+.015*blend(t,1.15,1.65))
+                     -.035*blend(t,.99,1.065)+.015*blend(t,1.15,1.65))
             angles = pose(0,depth)
         else:
             raise ValueError(name)

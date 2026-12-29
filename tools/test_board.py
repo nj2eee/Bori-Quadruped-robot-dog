@@ -1,11 +1,12 @@
 """Pitch and roll a support under the stationary, freely moving robot."""
+import argparse
 from test_terrain_gait import (Path, math, tempfile, np, pb, pybullet_data,
                                get_package_share_directory, PavlovMiniSim,
                                Actuators, targets, TerrainGait)
 from terrain import TiltBoard
 
 
-def trial(path, adaptive):
+def trial(path, adaptive, model='standard'):
     pb.resetSimulation()
     pb.setGravity(0,0,-9.8)
     ground=pb.loadURDF('plane.urdf')
@@ -13,7 +14,7 @@ def trial(path, adaptive):
     x,y,z=board.center
     sim=PavlovMiniSim(str(path),[x,y,z+.17],[0,0,0],ground)
     sim.supports.add(board.body)
-    m=Actuators(sim)
+    m=Actuators(sim,model=model)
     gait=TerrainGait(m)
     rest=targets(m.joints,'shake',0)
     for i,a in zip(m.ids,rest):
@@ -35,14 +36,18 @@ def trial(path, adaptive):
 
 
 if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--model', choices=('standard','pro'), default='standard')
+    model=parser.parse_args().model
+    print('model',model,flush=True)
     pkg=Path(get_package_share_directory('pavlov_mini_description'))
     with tempfile.TemporaryDirectory() as folder:
         path=Path(folder)/'robot.urdf'
         path.write_text((pkg/'urdf/pavlov_mini.urdf').read_text().replace('package://pavlov_mini_description/',str(pkg)+'/'))
         pb.connect(pb.DIRECT)
         pb.setAdditionalSearchPath(pybullet_data.getDataPath())
-        base=trial(path,False)
-        test=trial(path,True)
+        base=trial(path,False,model)
+        test=trial(path,True,model)
         pb.disconnect()
         assert np.max(abs(test[:,3:5])) < 1., 'Leveling error exceeded one degree'
         assert max(test[:,5]) < .02 and np.mean(test[:,6]) > 3.8

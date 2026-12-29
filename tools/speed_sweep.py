@@ -16,7 +16,7 @@ from ds3218 import Actuators
 from pavlov_mini_sim import PavlovMiniSim
 
 
-def trial(path, speed, period, phase, seconds):
+def trial(path, speed, period, phase, seconds, model='standard', balance=True):
     sampler = Path(get_package_prefix('gait_control_ros2'))/'lib/gait_control_ros2/bori_sample'
     inputs = '0 0 0\n'*100 + f'{speed} 0 0\n'*(seconds*100) + '0 0 0\n'*200
     result = subprocess.run([sampler,path,str(phase),str(period)], input=inputs,
@@ -35,7 +35,7 @@ def trial(path, speed, period, phase, seconds):
     targets = np.loadtxt(lines[1:])[:,order]
     for i,a in zip(sim.index_revolute_joints,targets[0]):
         pb.resetJointState(sim.robot,i,a)
-    motors = Actuators(sim)
+    motors = Actuators(sim, model=model, balance=balance)
     steps = 240*seconds
     positions = []
     min_z, tilt, heading = 1.,0.,0.
@@ -71,6 +71,8 @@ def main():
     parser.add_argument('--speeds',type=float,nargs='+',default=[.08,.16,.2,.25,.30,.35,.4,.45,.5,.55,.6,.65,.7])
     parser.add_argument('--phases',type=float,nargs='+',default=[0.])
     parser.add_argument('--seconds',type=int,default=6)
+    parser.add_argument('--model',choices=['standard','pro'],default='standard')
+    parser.add_argument('--no-balance',action='store_true')
     args = parser.parse_args()
     pkg = Path(get_package_share_directory('pavlov_mini_description'))
     xml = (pkg/'urdf/pavlov_mini.urdf').read_text()
@@ -83,7 +85,7 @@ def main():
         for period in args.periods:
             for speed in args.speeds:
                 for phase in args.phases:
-                    print(period,speed,phase,trial(path,speed,period,phase,args.seconds),sep=',',flush=True)
+                    print(period,speed,phase,trial(path,speed,period,phase,args.seconds,args.model,not args.no_balance),sep=',',flush=True)
     pb.disconnect()
 
 
