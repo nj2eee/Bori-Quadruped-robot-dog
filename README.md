@@ -78,6 +78,8 @@ The hardware launch does not enable voice or send speech commands to servos.
 
 ## Yellow ball tracking
 
+[Run the HP Webcam 1300 ball preview on macOS](tools/hp_mac/README.md#yellow-ball-preview). The preview shows detections without moving the robot. Live tracking still needs calibration.
+
 [Watch the two PyBullet trials](docs/ball-tracking.mp4) · [Compare the robot and camera views](docs/ball-tracking.png)
 
 In the recorded simulation, the closest gap between the robot and the ball was about 23 cm at each stop. The replay uses sampled frames. Physical stopping distance depends on the camera, ball and gait calibration.

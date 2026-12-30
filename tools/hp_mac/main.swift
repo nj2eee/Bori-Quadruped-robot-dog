@@ -1,6 +1,11 @@
 import Cocoa
 import AVFoundation
 
+struct BallReply: Decodable {
+    let state: String
+    let circle: [Double]?
+}
+let ballMode = Bundle.main.bundleIdentifier == "local.bori.hp.ball"
 let app = NSApplication.shared
 let window = NSWindow(contentRect:NSRect(x:0,y:0,width:864,height:750),styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
 let root = window.contentView!
@@ -17,8 +22,8 @@ func label(_ y:Int,_ size:CGFloat,_ text:String) -> NSTextField {
 }
 let header = label(704,17,"Waiting for camera permission…")
 header.frame.size.width = 620
-let footer = label(7,13,"Amber = step edge    •    Cyan = path boundary    •    D toggles detection    •    ⌘Q closes")
-let statusURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("BoriLive.status")
+let footer = label(7,13,ballMode ? "Amber = yellow ball    •    Preview only    •    D toggles detection    •    ⌘Q closes" : "Amber = step edge    •    Cyan = path boundary    •    D toggles detection    •    ⌘Q closes")
+let statusURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(ballMode ? "BoriBall.status" : "BoriLive.status")
 func status(_ value:String) {
     header.stringValue = value
     try? value.write(to:statusURL,atomically:true,encoding:.utf8)
@@ -67,13 +72,25 @@ class Live:NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,NSWindowDelega
             DispatchQueue.main.async {status("Unsupported camera format")}
             return
         }
-        var data = Data(capacity:640*480)
+        var data = Data(capacity:640 * (ballMode ? 720 : 480))
         for i in 0..<480 {data.append(raw.advanced(by:i*stride).assumingMemoryBound(to:UInt8.self),count:640)}
+        if ballMode {
+            guard let uv = CVPixelBufferGetBaseAddressOfPlane(pix,1) else {
+                CVPixelBufferUnlockBaseAddress(pix,.readOnly)
+                DispatchQueue.main.async { status("Missing camera colour plane") }
+                return
+            }
+            let pitch = CVPixelBufferGetBytesPerRowOfPlane(pix,1)
+            for row in 0..<240 {
+                data.append(uv.advanced(by:row*pitch).assumingMemoryBound(to:UInt8.self),count:640)
+            }
+        }
         CVPixelBufferUnlockBaseAddress(pix,.readOnly)
         do {
             try input.fileHandleForWriting.write(contentsOf:data)
             let reply = output.fileHandleForReading.availableData
-            let groups = try JSONDecoder().decode([[[Int]]].self,from:reply)
+            let ball = ballMode ? try JSONDecoder().decode(BallReply.self,from:reply) : nil
+            let groups = ballMode ? [[],[]] : try JSONDecoder().decode([[[Int]]].self,from:reply)
             count += 1
             if Date().timeIntervalSince(last)>1 {
                 fps = Int((Double(count)/Date().timeIntervalSince(last)).rounded())
@@ -83,7 +100,7 @@ class Live:NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,NSWindowDelega
             let n = groups[0].count
             streak = n>=3 ? streak+1 : 0
             let name = streak>=3 ? "POSSIBLE STAIRS" : n>0 ? "EDGE CANDIDATE" : groups[1].count==2 ? "PATH BORDERS" : "TERRAIN UNKNOWN"
-            let title = "BORI   /   \(name)     •     \(n) cross edges     •     \(fps) fps"
+            let title = ball.map { "BORI   /   \($0.state)   •   HP 1300   •   \(fps) fps" } ?? "BORI   /   \(name)     •     \(n) cross edges     •     \(fps) fps"
             let log = title != previous
             previous = title
             DispatchQueue.main.async {
@@ -92,6 +109,11 @@ class Live:NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,NSWindowDelega
                 CATransaction.setDisableActions(true)
                 for i in 0...1 {
                     let path = CGMutablePath()
+                    if i == 0, let circle = ball?.circle, circle.count == 3 {
+                        let r = circle[2]*1.35
+                        path.addEllipse(in:CGRect(x:circle[0]*1.35-r,y:648-circle[1]*1.35-r,
+                                                  width:2*r,height:2*r))
+                    }
                     for l in groups[i] {
                         path.move(to:CGPoint(x:Double(l[0])*1.35,y:648-Double(l[1])*1.35))
                         path.addLine(to:CGPoint(x:Double(l[2])*1.35,y:648-Double(l[3])*1.35))
@@ -145,13 +167,14 @@ class Live:NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,NSWindowDelega
                 let line = paths[i]
                 line.frame = previewBox.bounds
                 line.strokeColor = (i==0 ? NSColor.systemOrange : NSColor.cyan).cgColor
+                line.fillColor = nil
                 line.lineWidth = 4
                 line.lineCap = .round
                 layer.addSublayer(line)
             }
             let folder = Bundle.main.bundleURL.deletingLastPathComponent()
             worker.executableURL = folder.appendingPathComponent(".venv/hp-mac/bin/python")
-            worker.arguments = ["-I",folder.appendingPathComponent("tools/hp_mac/detect.py").path]
+            worker.arguments = ["-I",folder.appendingPathComponent(ballMode ? "tools/hp_mac/ball.py" : "tools/hp_mac/detect.py").path]
             worker.standardInput = input
             worker.standardOutput = output
             try worker.run()
@@ -185,7 +208,7 @@ app.activate(ignoringOtherApps:true)
 status("Waiting for macOS camera permission…")
 AVCaptureDevice.requestAccess(for:.video) { ok in
     DispatchQueue.main.async {
-        if ok {live.start()} else {status("Allow Bori Live in System Settings > Privacy & Security > Camera")}
+        if ok {live.start()} else {status("Allow this app in System Settings > Privacy & Security > Camera")}
     }
 }
 app.run()
