@@ -125,6 +125,7 @@ class PavlovMiniPybullet(Node):
                 else:
                     pb.resetDebugVisualizerCamera(.54,0,-78,[0,0,.12])
             if not self.course and not self.twist:
+                self.create_subscription(String,'/bori_sim/motion_guard',self.guard_update,10)
                 self.ball = None
                 self.spoken = None
                 self.voice_ball = False
@@ -156,7 +157,9 @@ class PavlovMiniPybullet(Node):
                 pb.resetJointState(self.sim.robot,i,a)
             self.started = True
         self.tick = 0
-        self.timer = self.create_timer(1/240, self.step)
+        self.last_physics = time.monotonic()
+        self.physics_budget = 0.
+        self.timer = self.create_timer(1/240, self.physics_timer)
         if self.motors and not self.twist:
             self.rest_deadline = None
             self.rest_activity = None
@@ -382,6 +385,13 @@ class PavlovMiniPybullet(Node):
             else:
                 pb.resetDebugVisualizerCamera(.57,32+yaw,-19,[pos[0],pos[1],.1])
 
+    def guard_update(self, msg):
+        if self.ball and self.ball.active and (msg.data.endswith('_stop') or msg.data=='cooldown'):
+            self.set_tracking(False)
+            self.notice = 'Tracking stopped | '+msg.data+' | L to retry when clear'
+            self.notice_until = time.monotonic()+3.
+            self.get_logger().warning(self.notice)
+
     def set_tracking(self, enabled):
         if not enabled:
             self.voice_ball = False
@@ -584,8 +594,11 @@ class PavlovMiniPybullet(Node):
             msg = Twist()
             if self.blocked or not moving:
                 self.driving = False
-            elif self.walk.done() and self.walk.result().result:
-                msg = target
+            elif self.walk.done():
+                if self.walk.result().result:
+                    msg = target
+                elif tracking:
+                    self.set_tracking(False)
             self.vel.publish(msg)
         label = 'Release keys' if self.blocked else mode if self.driving else 'Ready'
         label = 'Crawl' if self.action == 'sit' and self.driving else self.action or label
@@ -632,6 +645,21 @@ class PavlovMiniPybullet(Node):
                 self.walk_until = time.monotonic()+.15
         else:
             self.sim.setJointPosition(angles)
+
+    def physics_timer(self):
+        # ROS timers coalesce missed callbacks. Recover short scheduling gaps
+        # without changing the 240 Hz time step or replaying a long pause.
+        now = time.monotonic()
+        elapsed = now-self.last_physics
+        self.last_physics = now
+        if not self.started or elapsed > .025:
+            self.physics_budget = 0.
+            return
+        self.physics_budget = min(3., self.physics_budget+elapsed*240)
+        steps = int(self.physics_budget)
+        self.physics_budget -= steps
+        for _ in range(steps):
+            self.step()
 
     def step(self):
         if not self.started:

@@ -55,9 +55,9 @@ def check(n):
         eye = [p[0]-.26*math.cos(yaw)-1.31*math.sin(yaw),
                p[1]-.26*math.sin(yaw)+1.31*math.cos(yaw),.67]
         target = [p[0]+.34*math.cos(yaw),p[1]+.34*math.sin(yaw),.09]
-        img = pb.getCameraImage(520,300,pb.computeViewMatrix(eye,target,[0,0,1]),
+        img = pb.getCameraImage(208,120,pb.computeViewMatrix(eye,target,[0,0,1]),
             pb.computeProjectionMatrixFOV(48,520/300,.02,5),renderer=pb.ER_TINY_RENDERER)[2]
-        return np.hstack([cv2.cvtColor(np.asarray(img),cv2.COLOR_RGBA2BGR),preview.copy()])
+        return np.hstack([cv2.resize(cv2.cvtColor(np.asarray(img),cv2.COLOR_RGBA2BGR),(520,300)),preview.copy()])
 
     spin(2)
     assert n.started and n.gait.wait_for_service(timeout_sec=5)
@@ -79,7 +79,7 @@ def check(n):
             assert n.ball.active and gap() > .01
             if state=='Search':
                 assert x==0 and yaw!=0
-            snapshot = state not in seen and run==0 and state in ('Search','Approach','Close - stopped')
+            snapshot = len(sys.argv)>1 and state not in seen and run==0 and state in ('Search','Approach','Close - stopped')
             if snapshot or (movie and time.monotonic()>=next_photo):
                 shot = photo()
                 if snapshot:

@@ -1,6 +1,6 @@
 # BORI | Performance trot for 12 standard DS3218 servos
 
-See [current controller safeguards and retests](MOTION_GUARD.md). The benchmarks below describe the earlier performance preset.
+See [current stress results](stress-results/README.md) and [controller safeguards](MOTION_GUARD.md). The benchmarks below describe the earlier performance preset.
 
 ## Speed tests
 

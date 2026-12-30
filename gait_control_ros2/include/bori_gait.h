@@ -15,12 +15,15 @@ public:
     // Only the simulator and the offline sampler opt into a fast trot.
     struct Trot {
         double duty = .62, depth = .15, clearance = .014, delay = 0., offset = 0.;
+        bool shape_commands = false;
     } trot;
     static constexpr double run_input = .56;
     static constexpr double run_period = .21;
-    static constexpr Trot performance{.58, .170, .014, .075, 0.};
+    static constexpr Trot performance{.58, .170, .014, .075, 0., true};
 private:
     double blend = 0.;
+    bool initialized = false;
+    double fast_time = 0.;
 public:
     sensor_msgs::msg::JointState cmd;
     explicit BoriGait(const std::string& path, double initial = 0)
@@ -42,6 +45,12 @@ public:
 
     void advance(double dt, double forward, double lateral, double turn, double fast_period, bool low = false,
                  const std::array<double,4>& trim = {}) {
+        // Reserve stride margin on the standard DS3218 during fast transitions.
+        if (trot.shape_commands) {
+            fast_time = forward>.50 ? std::min(1.5,fast_time+dt) : 0.;
+            const double ceiling = .52+.04*std::clamp((fast_time-.5),0.,1.);
+            forward = std::min(ceiling,forward);
+        }
         double alpha = std::min(1., dt/.09);
         vx += alpha*(forward-vx);
         vy += alpha*(lateral-vy);
@@ -80,8 +89,16 @@ public:
                 auto limits = model.getJoint(cmd.name[k])->limits;
                 if (!std::isfinite(angles[j]) || angles[j]<limits->lower || angles[j]>limits->upper)
                     throw std::runtime_error("Invalid target for "+cmd.name[k]);
-                cmd.position[k] = angles[j];
+                // Filter the performance profile at the command source.
+                // Keep the faster bandwidth during the short swing of a run.
+                if (initialized && trot.shape_commands && !low && forward>0 && lateral==0 && turn==0) {
+                    const double tau = .035 - .030*blend;
+                    cmd.position[k] += dt/(tau+dt)*(angles[j]-cmd.position[k]);
+                } else {
+                    cmd.position[k] = angles[j];
+                }
             }
         }
+        initialized = true;
     }
 };

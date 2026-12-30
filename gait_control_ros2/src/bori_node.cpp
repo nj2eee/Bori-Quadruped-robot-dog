@@ -42,6 +42,8 @@ int main(int argc, char **argv) {
     auto& cmd = gait.cmd;
     auto pub = node->create_publisher<Joints>(prefix+"joints_control", 1);
     bool walk = false;
+    double yaw = 0., reference = 0., yaw_integral = 0.;
+    bool heading_locked = false;
     Twist request;
     auto last = Clock::now(), previous = last;
     bool low = false;
@@ -63,7 +65,7 @@ int main(int argc, char **argv) {
             && !guard.cooling && (!assisted || now<view_until)
             && (!limit || (now<power_until && !guard.powerFault));
     };
-    auto stop = [&]() { walk = false; request = Twist{}; };
+    auto stop = [&]() { heading_locked = false; walk = false; request = Twist{}; };
     using Feet = pavlov_mini_msgs::msg::ContactDetection;
     using Pack = sensor_msgs::msg::BatteryState;
     auto feet = node->create_subscription<Feet>(prefix+"contact_detection",1,[&](Feet::ConstSharedPtr m) {
@@ -98,6 +100,7 @@ int main(int argc, char **argv) {
                 return;
             }
             imu_until = Clock::now()+100ms;
+            yaw = std::atan2(2*(q.w*q.z+q.x*q.y),1-2*(q.y*q.y+q.z*q.z));
             const double roll = std::atan2(2*(q.w*q.x+q.y*q.z),1-2*(q.x*q.x+q.y*q.y));
             const double pitch = std::asin(std::clamp(2*(q.w*q.y-q.x*q.z),-1.,1.));
             auto t=Clock::now();
@@ -184,6 +187,20 @@ int main(int argc, char **argv) {
             output.linear.x=std::clamp(output.linear.x,-.12,.18);
             output.linear.y=std::clamp(output.linear.y,-.055,.055);
             output.angular.z=std::clamp(output.angular.z,-.5,.5);
+        }
+        // The flat simulator has its own inner heading loop. Use the BNO085
+        // for small straight-line corrections in the physical profile.
+        if (!sim && output.linear.x>0. && output.linear.y==0. && output.angular.z==0.) {
+            if (!heading_locked) {
+                reference = yaw;
+                yaw_integral = 0.;
+                heading_locked = true;
+            }
+            const double error = std::remainder(reference-yaw,2*std::acos(-1.));
+            yaw_integral = std::clamp(yaw_integral+dt*error,-.02,.02);
+            output.angular.z = std::clamp(.8*error+.4*yaw_integral,-.04,.04);
+        } else {
+            heading_locked = false;
         }
         drive->publish(output);
         std_msgs::msg::String state;

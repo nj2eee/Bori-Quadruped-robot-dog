@@ -46,6 +46,7 @@ def main():
         pose = state['ground_truth'].pose
         print(label, state['motion_guard'].data, x, pose.position.x, flush=True)
         assert state['motion_guard'].data == label and abs(x-expected)<1e-5
+        assert abs(state['guarded_vel'].angular.z) <= (.040001 if expected else 1e-6)
         assert pose.position.z>.09
         return pose.position.x
 

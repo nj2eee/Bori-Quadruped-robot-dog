@@ -62,7 +62,14 @@ def targets(joints, name, t):
         if name in ('sit','stand'):
             u = blend(t,0.,SIT_TIME)
             depth = .15-.05*(u if name == 'sit' else 1-u)
-            angles = pose(0,depth)
+            # Transfer load between diagonals during the transition only.
+            # The endpoints are still the same symmetric four-foot poses.
+            first = (leg in ('fl','br')) == (name == 'sit')
+            phase = 2*t/SIT_TIME - (0 if first else 1)
+            if 0 < phase < 1:
+                depth -= .006*math.sin(math.pi*phase)**2
+            stride = .0135*(1.14 if leg[1]=='l' else .86)
+            angles = pose(stride*(blend(phase,0.,1.)-u),depth)
         elif name == 'lookup':
             lift = blend(t,0.,.8) - blend(t,2.2,3.)
             angles = pose(0,.15 + (.015 if leg[0]=='f' else -.015)*lift)

@@ -1,0 +1,63 @@
+RESULT 0 tools/test_terrain_gait.py --speed 0.14
+yaw min/max/end deg -3.6838148496035727 3.9049197890884457 0.14067157999641838 peak tilt components [0.07593979 0.08755279] paw drift mm 4.515449797973153 contacts min/mean 4.0 4.0 peak IK rad/s 0.14352184132834012
+RESULT 0 tools/test_twist.py
+push True z range 0.15766632960484772 0.16982986111111112 max angles [0.29192286 0.33904762] end [ 2.99583333  0.15955661 -0.0441827  -0.01806448] air 0 rms 0.05329166827798676
+push True z range 0.15790770078393346 0.16982986111111112 max angles [0.29770636 0.226265  ] end [ 2.99583333  0.15956412 -0.02505785 -0.00406805] air 0 rms 0.04099827329046719
+PASS: motion, landing and disturbance rejection
+RESULT 0 tools/test_actions.py
+Ran 5 tests in 0.015s
+RESULT 0 tools/test_ball_tracker.py
+Ran 10 tests in 0.021s
+RESULT 0 tools/test_speed_modes.py
+Ran 32 tests in 0.296s
+RESULT 0 -m unittest discover -s bori_bringup/test
+PASS: calibration, telemetry, enable interlock, stale and invalid command shutdown
+RESULT 0 bori_bringup/test/serial_loopback.py
+PASS pitch and roll correction directions
+PASS walk, stair, camera loss, steep grade, blank view and stale IMU interlocks
+RESULT 0 bori_bringup/test/vision_loopback.py
+assisted False peak roll and pitch (deg) [12.17554811 15.32592461] IMU samples 0
+assisted True peak roll and pitch (deg) [ 8.27427805 10.28849717] IMU samples 1400
+RESULT 0 tools/test_imu_level.py
+PASS slew, acceleration, contact, IMU, pack and cooldown
+Run: 0.3318 m/s, peak tilt 2.15 deg, lateral 0.0204 m
+PASS: forward travel 1.991 m and stable stop
+Run: 0.3186 m/s, peak tilt 2.61 deg, lateral 0.0167 m
+PASS: forward travel 1.912 m and stable stop
+Run: 0.3204 m/s, peak tilt 1.89 deg, lateral 0.0184 m
+PASS: forward travel 1.923 m and stable stop
+pack_stop pack_stop 0.0 -0.015338461949796408
+idle idle 0.0 -0.01761173769915466
+normal normal 0.06 0.040232677363266994
+limited limited 0.03 0.04580532808347706
+limited limited 0.03 0.048839745629848136
+limited limited 0.03 0.05247120851581467
+normal normal 0.06 0.06000418486789759
+pack_stop pack_stop 0.0 0.06308887945810097
+idle idle 0.0 0.06092031440420253
+pack_stop pack_stop 0.0 0.05848576286389832
+idle idle 0.0 0.0560604159284808
+pack_stop pack_stop 0.0 0.0526130180379743
+idle idle 0.0 0.05022956925344351
+PASS hardware command cap, travel, pack, terrain, stale data and manual restart
+Ran 11 tests in 0.021s
+OK
+Strict planted-foot check: FAIL — simulation only
+PASS sequence tracking, joint speed and cancellation
+Overlapping VM runs
+(9.174799993161287e-05, 'idle') -0.018712494715509585
+(67.31672109700003, 'imu_stop') 16.641631480820532
+(67.33223707000002, 'idle') 16.643567853719244
+AssertionError
+AssertionError
+BALL_RESULT 1
+Isolated trials
+Trial 1 {'Align', 'Search', 'Approach', 'Close - stopped', 'Acquiring', 'Checking'} nearest robot-to-ball gap 0.226 m
+Trial 2 {'Align', 'Search', 'Approach', 'Close - stopped', 'Acquiring', 'Checking'} nearest robot-to-ball gap 0.229 m
+PASS: automatic reacquisition, stop, Space override and L toggle
+BALL_RESULT 0
+(0.00023941699987517495, 'idle') -0.01905904864859151
+(0.009688425999911487, 'normal') -0.019098726053977996
+(39.999560542999916, 'limited') 13.68139966514929
+(99.99908308099998, 'cooldown') 18.98622033810021
+PASS cooldown and refusal to restart 18.980738593328944

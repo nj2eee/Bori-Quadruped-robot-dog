@@ -6,6 +6,7 @@ import configparser
 
 class PairedTwist:
     FOOT_OFFSET = .03796
+    TRIM_TWIST = True
     pitch = 0.
     LIMIT = math.radians(3.8)
     SUBSTEPS = 4
@@ -13,6 +14,8 @@ class PairedTwist:
     TIMEOUT = .20
 
     def __init__(self):
+        self.heading_ref = None
+        self.yaw_trim = 0.
         self.resting = False
         self.lowering = 0.
         self.ready = False
@@ -75,7 +78,20 @@ class PairedTwist:
     def joints(self, motors):
         # Apply inverse body yaw and pitch to four fixed neutral foot locations.
         # Offsets and sagittal links in metres from pavlov_mini.urdf.
-        c,s = math.cos(self.yaw),math.sin(self.yaw)
+        yaw = self.yaw
+        if self.TRIM_TWIST and getattr(motors, 'imu', None):
+            # Correct accumulated foot slip against the initial IMU heading.
+            # Learn only near a held endpoint. Keep trim through reversals and fade it on release.
+            x,y,z,w = motors.imu[0]
+            heading = math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))
+            if self.heading_ref is None or (abs(yaw)<.001 and self.target==0):
+                self.heading_ref = heading
+                self.yaw_trim = 0.
+            if abs(yaw)>.06:
+                error = math.remainder(self.heading_ref+yaw-heading,2*math.pi)
+                self.yaw_trim = max(-.05,min(.05,self.yaw_trim+error*.5/240))
+            yaw += self.yaw_trim if self.target else self.yaw_trim*min(1.,abs(yaw)/.06)
+        c,s = math.cos(yaw),math.sin(yaw)
         cp,sp = math.cos(self.pitch),math.sin(self.pitch)
         u = self.lowering
         height = .15 - .05*u*u*(3-2*u)
@@ -109,6 +125,7 @@ class PairedTwist:
 class PavlovLook(PairedTwist):
     """Bounded replay of Pavlov Mini's all-stance no.sequence."""
     FOOT_OFFSET = .045
+    TRIM_TWIST = False
     LIMIT = math.radians(12)
 
     def __init__(self, path):

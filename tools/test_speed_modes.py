@@ -16,6 +16,27 @@ from ament_index_python.packages import get_package_share_directory
 
 
 class Modes(unittest.TestCase):
+    def test_bounded_physics_catchup(self):
+        node = SimpleNamespace(last_physics=0., physics_budget=0., step=Mock(), started=True)
+        with patch('pavlov_mini_pybullet_node.time.monotonic', side_effect=[.009, .029, .2]):
+            PavlovMiniPybullet.physics_timer(node)
+            self.assertEqual(node.step.call_count, 2)
+            PavlovMiniPybullet.physics_timer(node)
+            self.assertEqual(node.step.call_count, 5)
+            PavlovMiniPybullet.physics_timer(node)
+            self.assertEqual(node.step.call_count, 5)
+            self.assertEqual(node.physics_budget, 0.)
+
+    def test_tracking_guard_shutdown(self):
+        for state in ('imu_stop', 'pack_stop', 'contact_stop', 'cooldown'):
+            node = SimpleNamespace(ball=Mock(active=True), vel=Mock(), driving=True,
+                                   voice_ball=True, get_logger=Mock())
+            node.set_tracking = lambda flag: PavlovMiniPybullet.set_tracking(node, flag)
+            PavlovMiniPybullet.guard_update(node, SimpleNamespace(data=state))
+            node.ball.stop.assert_called_once()
+            self.assertFalse(node.driving or node.voice_ball)
+            self.assertEqual(node.vel.publish.call_args.args[0].angular.z, 0.)
+
     def test_speech_timeout(self):
         node = SimpleNamespace(ball=None, action='', driving=False, blocked=False,
                                started=True, supported=lambda: True, mic_until=0.,

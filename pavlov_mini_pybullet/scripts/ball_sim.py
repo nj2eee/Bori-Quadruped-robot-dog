@@ -44,9 +44,9 @@ class BallSim:
         rotation = np.array(pb.getMatrixFromQuaternion(quat)).reshape(3,3)
         eye = np.array(pos)+rotation@[.145,0,.03]
         view = pb.computeViewMatrix(eye, eye+rotation@[1,0,-.36],rotation[:,2])
-        rgb = pb.getCameraImage(240,180,view,self.projection,shadow=0,
+        rgb = pb.getCameraImage(160,120,view,self.projection,shadow=0,
                 renderer=pb.ER_TINY_RENDERER, flags=pb.ER_NO_SEGMENTATION_MASK)[2]
-        return cv2.cvtColor(np.asarray(rgb).reshape(180,240,4), cv2.COLOR_RGBA2BGR)
+        return cv2.cvtColor(np.asarray(rgb).reshape(120,160,4), cv2.COLOR_RGBA2BGR)
 
     def observe(self, pos, quat, now):
         if now >= self.next_frame:

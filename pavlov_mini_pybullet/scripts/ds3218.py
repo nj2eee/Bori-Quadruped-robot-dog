@@ -42,6 +42,7 @@ class Actuators:
         self.heading = None
         self.straight = True
         self.steer = 0.
+        self.heading_bias = 0.
 
     def sample(self):
         # Fused orientation and body-frame gyroscope, sampled at 120 Hz.
@@ -52,8 +53,13 @@ class Actuators:
         r,p,y = pb.getEulerFromQuaternion(q)
         if self.heading is None or not self.straight:
             self.heading = y
+            self.heading_bias = 0.
         error = math.remainder(y-self.heading, 2*math.pi)
-        self.steer += .15*(clip(2.5*error+.045*gyro[2],.22)-self.steer)
+        # Integrate only during straight strides. Never steer against a turn.
+        if self.straight and self.held and any(abs(self.held[h]+.5*self.held[k])>.035
+                                                for _,h,k in self.joints.values()):
+            self.heading_bias = clip(self.heading_bias+error/120, .055)
+        self.steer += .15*(clip(3.*error+.045*gyro[2]+self.heading_bias,.22)-self.steer)
         self.roll += .28*(.045*r+.002*gyro[0]-self.roll)
         self.pitch += .28*(.045*(p-self.pitch_reference)+.002*gyro[1]-self.pitch)
 

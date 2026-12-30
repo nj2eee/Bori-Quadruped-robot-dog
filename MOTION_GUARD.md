@@ -36,7 +36,9 @@ python3 tools/test_guard_ros.py
 
 Stop that simulation before testing the flat trot with `./tools/bori sim` on another domain and `python3 bori_bringup/scripts/check_walk.py --run`. The unit test can run independently with `g++ -std=c++17 -Igait_control_ros2/include tools/test_motion_guard.cpp -o /tmp/test_guard && /tmp/test_guard`.
 
-## UTM results
+## Previous UTM results at b447c00
+
+See the [latest stress retest](stress-results/README.md) for the revised gait, heading feedback and ball tracking checks.
 
 Ubuntu ARM64, ROS 2 Lyrical, PyBullet DIRECT, standard DS3218 model at 6 V and 2.5 kg. Tests used the rebuilt controller and source simulator with existing ROS dependencies. One overlapping trial mixed two publishers on the same domain and failed the timeout check. Both overlapping results were discarded. The final runs below ran sequentially with separate domains for the two profiles.
 

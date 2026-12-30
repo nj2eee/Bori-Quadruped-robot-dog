@@ -2,7 +2,7 @@
 
 ## Twelve standard DS3218 servos and simulated IMU feedback
 
-**Shift + W** uses the performance trot in the flat PyBullet simulator. Eight starts averaged **0.355 m/s** compared with 0.257 m/s on the standard branch. The estimated positive joint work fell from 15.28 to 8.51 J/m. Peak tilt and braking travel increased slightly. [See the UTM benchmark and limitations](VALIDATION.md#speed-tests).
+**Shift + W** uses the performance trot in the flat PyBullet simulator. The revised controller averaged **0.324 m/s** over three six-second UTM runs. [See the endurance report, torque limitations and logs](stress-results/README.md). The [earlier preset benchmarks](VALIDATION.md#speed-tests) predate command smoothing.
 
 The 6 V motor limits are estimates. The physical forward command remains capped at 0.06 m/s. Read [DS3218 motion safeguards and UTM results](MOTION_GUARD.md) before commissioning. The bridge now supports optional pack telemetry. Earlier Pi, terrain and feature measurements below are historical PRO results unless specifically marked standard.
 
@@ -175,7 +175,7 @@ After building, run `./tools/bori twist` on the Ubuntu desktop. This launches a 
 | Right | Left | Nose right, rear left |
 | Centered or same direction | Any non-opposing input | Return to center |
 
-The weaker deflection after a 12% dead zone sets the magnitude. One filtered yaw target rotates the entire chassis about its center with no commanded translation. All 12 joint targets are calculated together from the same four planted foot references. The yaw command is limited to ±3.8° and its ramp to 10°/s. IMU roll and pitch corrections remain active. Servo lag, compliance and slip can still cause tracking errors.
+The weaker deflection after a 12% dead zone sets the magnitude. One filtered yaw target rotates the entire chassis about its center with no commanded translation. All 12 joint targets are calculated together from the same four planted foot references. The stick target is limited to ±3.8° with a 10°/s ramp. The paired mode learns up to 0.05 rad of additional IMU yaw trim near the endpoints and releases it when returning to rest. IMU roll and pitch corrections remain active. Servo lag, compliance and slip can still cause tracking errors.
 
 **Space** or any non-rest gamepad button requests a smooth return to neutral. After a button press, invalid input, excessive tilt, vertical stick deflection over 30% or a joystick stream gap over 200 ms, center both sticks before trying again. With no gamepad messages since startup, hold **Z** or **X** for keyboard emulation and release to center. Restart this experiment to restore keyboard emulation after using a gamepad.
 
@@ -322,8 +322,8 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## How the launch works
 
 - `bori_bringup/launch/bori.launch.py` selects exactly one of sim, sensors or hardware. The first uses /bori_sim, the last two use /bori.
-- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.21 s at simulated running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.56 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock. Supplying camera_calibration enables the experimental IMU and camera controller. Without it the original open-loop gait remains active.
-- `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU and contact only.
+- `gait_control_ros2/src/bori_node.cpp` starts in stance and offers stop and walk. It generates a diagonal gait from Twist at 100 Hz with 14 mm lift, a period blending from 0.56 s to 0.21 s at simulated running speed and Pavlov URDF-based IK. Commands expire after 350 ms and decay to stance. The simulation accepts −0.20 to +0.56 m/s longitudinal, ±0.09 m/s lateral and ±0.80 rad/s yaw. Hardware limits remain ±0.06 m/s forward, ±0.03 m/s lateral and ±0.25 rad/s yaw. Actual travel depends on dynamics. The simulated actuator loop adds IMU feedback. Hardware keeps the tilt interlock, IMU leveling, Hall-based foot trim and bounded straight-line heading correction. Supplying camera_calibration enables the experimental camera controller.
+- `joints_control` carries 12 named positions in radians. The simulator publishes `joints_state`, `ground_truth`, `contact_detection` and `imu_data`. The PWM hardware has no encoder readback. The bridge publishes IMU, contacts and optional INA226 pack telemetry.
 - [Hardware bring-up](firmware/README.md) covers the Teensy 4.0, SmartElex BNO085, DS3218 Pro 180° PWM and four Hall sensors. The ST3215-HS serial bus servo requires a different driver.
 - The earlier controller remains available through `ros2 launch gait_control_ros2 gait_control.launch.py` in the pavlov_mini namespace. Its gait files, sequence services and calibration scripts belong to that separate experimental path. Do not run its calibration tool or a second joint publisher against the Bori bridge. Gazebo is a passive model demo. Navigation, camera, face, and LiDAR are outside the walking test.
 
