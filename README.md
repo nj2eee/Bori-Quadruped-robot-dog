@@ -261,7 +261,7 @@ source install/setup.bash
 
 ## Keyboard driving in UTM
 
-Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the native Bullet Physics window. Hold W/S or Up/Down for forward/reverse, A/D to strafe and Q/E or Left/Right to turn. Release to stop, or press Space. Release the keys before switching windows. A continuous input times out after eight seconds. Release and press again to resume. The camera follows the robot. Use Ctrl+C in the launching terminal to exit.
+Run `./tools/bori pilot` from the Ubuntu desktop after building. Click the native Bullet Physics window. Hold W/S or Up/Down for forward/reverse, A/D to strafe and Q/E or Left/Right to turn. Release to stop, or press Space. Release the keys before switching windows. In UTM on X11 or XWayland, hold W or Up to keep walking straight, or hold Shift with either key to run. Focus loss or Space stops forward travel. Release the keys before resuming. Other directions and displays without key verification retain the eight-second timeout (30 seconds on the course). Motion limits and cooldown still apply. The camera follows the robot. Use Ctrl+C in the launching terminal to exit.
 
 | Forward keys | Mode | Approximate simulated speed |
 |---|---|---|

@@ -16,3 +16,9 @@ Each verify.py run checked synthetic JPEG detection, preview expiry, frame exclu
 Rust unit checks covered stale data, tilt, guard alerts, bounded files and restart. Firefox rendered the dashboard in Ubuntu. The screenshot is from an idle simulation. Temperature, real pack telemetry, physical emergency stop, external camera and real servo behavior remain unverified. No change was made to motor commands or protection thresholds.
 
 ![Dashboard from UTM](dashboard.png)
+
+## Forward keys and simulated ball tracking
+
+In an isolated X11 session in UTM, the [keyboard trial](results/continuous-keys.txt) held W and Shift+W for 12 seconds each. Both continued past eight seconds. The test checked the controller output and forward displacement once per second, then verified zero output after release, Space and focus loss. A separate run with concurrent simulations saw idle output on the first sample after switching to run. The controller still stops on stale sensor data.
+
+The [PyBullet trials](results/ball-tracking.txt) used tools/check_ball.py with a simulated RGB camera. Both approaches stopped with a 0.228 m gap. The flat demo now renders just the floor and ball in a separate physics client. Only the RGB pixels reach the tracker. The GUI preview runs in a child process so opening its window cannot block sensor updates. This test excludes obstacles, camera hardware and physical stopping distances.

@@ -19,7 +19,7 @@ from pavlov_mini_msgs.srv import SetGait
 from paired_twist import PairedTwist, PavlovLook
 from sensor_msgs.msg import Joy, Imu, JointState, LaserScan
 
-from bori_modes import velocity
+from bori_modes import ForwardHold, velocity
 from ds3218 import Actuators
 from terrain_gait import TerrainGait
 from terrain import TiltBoard, Course, course_view, checkpoint, CENTER, NAMES, COLORS, PITCH, BASE, TOP
@@ -116,6 +116,8 @@ class PavlovMiniPybullet(Node):
             self.driving = False
             self.blocked = False
             self.deadline = 0.
+            self.forward_hold = (ForwardHold() if not self.twist and
+                                 pb.getConnectionInfo()['connectionMethod'] == pb.GUI else None)
             self.camera = 'follow'
             self.notice_until = 0.
             self.label = -1
@@ -128,7 +130,9 @@ class PavlovMiniPybullet(Node):
                     pb.resetDebugVisualizerCamera(.54,0,-78,[0,0,.12])
             if not self.course and not self.twist:
                 self.create_subscription(String,'/bori_sim/motion_guard',self.guard_update,10)
-                self.ball = None
+                from ball_sim import BallSim
+                self.ball = BallSim()
+                self.ball.prepare()
                 self.spoken = None
                 self.voice_ball = False
                 self.mic_until = 0.
@@ -408,10 +412,7 @@ class PavlovMiniPybullet(Node):
             self.notice = 'Stand still first (T to stand)'
             self.notice_until = time.monotonic()+2.
             return False
-        from ball_sim import BallSim
-        if not self.ball:
-            self.ball = BallSim()
-        if self.ball.body is None:
+        if not self.ball.staged:
             self.move_ball()
         self.ball.reset()
         self.ball.active = True
@@ -578,11 +579,18 @@ class PavlovMiniPybullet(Node):
         if self.course and self.station == 11:
             moving = False
         now = time.monotonic()
-        # Refresh only while the voice watchdog or tracker owns motion.
+        # A latched PyBullet key alone cannot renew the manual timeout.
         if tracking:
             self.deadline = now+.35
         elif getattr(self,'spoken',None):
             self.deadline = now+8  # Preserve the held-key limit on manual takeover.
+        elif moving and x > 0 and not y and not z and getattr(self, 'forward_hold', None):
+            held = self.forward_hold.confirmed(ord('w') in down, pb.B3G_UP_ARROW in down)
+            if held is False:
+                self.blocked = True
+            elif held:
+                # Retain a bounded fallback when switching to another direction.
+                self.deadline = now + (30 if self.course else 8)
         if not moving:
             self.blocked = False
         if ord(' ') in down or (self.driving and now >= self.deadline):
@@ -772,6 +780,10 @@ class PavlovMiniPybullet(Node):
         scan_pub.publish(scan)
 
     def destroy_node(self):
+        if getattr(self, "ball", None):
+            self.ball.close()
+        if getattr(self, "forward_hold", None):
+            self.forward_hold.close()
         try:
             pb.disconnect()
         except Exception:

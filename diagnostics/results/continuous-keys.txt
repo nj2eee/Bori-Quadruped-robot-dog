@@ -1,0 +1,32 @@
+initial {'guarded_vel': 0.0, 'guard': 'idle', 'x': -0.009642445260712255}
+walk 1 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.058690073573509104, 'vel_cmd': 0.16} 0.068
+walk 2 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.1595642876851379, 'vel_cmd': 0.16} 0.101
+walk 3 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.2694748683796074, 'vel_cmd': 0.16} 0.11
+walk 4 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.37400977377031547, 'vel_cmd': 0.16} 0.105
+walk 5 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.4838555868392232, 'vel_cmd': 0.16} 0.11
+walk 6 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.5942895602691297, 'vel_cmd': 0.16} 0.11
+walk 7 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.6951375984457825, 'vel_cmd': 0.16} 0.101
+walk 8 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.8004809259528746, 'vel_cmd': 0.16} 0.105
+walk 9 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 0.9010157114483612, 'vel_cmd': 0.16} 0.101
+walk 10 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 1.0056106361732187, 'vel_cmd': 0.16} 0.105
+walk 11 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 1.1079633967342155, 'vel_cmd': 0.16} 0.102
+walk 12 {'guarded_vel': 0.16, 'guard': 'normal', 'x': 1.2136427639441678, 'vel_cmd': 0.16} 0.106
+released {'guarded_vel': 0.0, 'guard': 'normal', 'x': 1.2187784219796358, 'vel_cmd': 0.0}
+run 1 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 1.4048200035593712, 'vel_cmd': 0.56} 0.186
+run 2 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 1.7220394846404543, 'vel_cmd': 0.56} 0.317
+run 3 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 2.030467434146191, 'vel_cmd': 0.56} 0.308
+run 4 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 2.39048954369665, 'vel_cmd': 0.56} 0.36
+run 5 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 2.7198214583880898, 'vel_cmd': 0.56} 0.329
+run 6 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 2.9890483916635078, 'vel_cmd': 0.56} 0.269
+run 7 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 3.331678501480574, 'vel_cmd': 0.56} 0.343
+run 8 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 3.6944311589112, 'vel_cmd': 0.56} 0.363
+run 9 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 3.9889805872540074, 'vel_cmd': 0.56} 0.295
+run 10 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 4.335943328501979, 'vel_cmd': 0.56} 0.347
+run 11 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 4.668471453478459, 'vel_cmd': 0.56} 0.333
+run 12 {'guarded_vel': 0.56, 'guard': 'normal', 'x': 5.036995383772771, 'vel_cmd': 0.56} 0.369
+released {'guarded_vel': 0.0, 'guard': 'normal', 'x': 5.033703954553786, 'vel_cmd': 0.0}
+Space {'guarded_vel': 0.0, 'guard': 'normal', 'x': 5.119242920341452, 'vel_cmd': 0.0}
+focus {'guarded_vel': 0.0, 'guard': 'normal', 'x': 5.1925639989362455, 'vel_cmd': 0.0}
+tracking {'guarded_vel': 0.14, 'guard': 'normal', 'x': 5.212057149909993, 'vel_cmd': 0.14}
+override {'guarded_vel': 0.0, 'guard': 'idle', 'x': 5.218347760636141, 'vel_cmd': 0.0}
+PASS

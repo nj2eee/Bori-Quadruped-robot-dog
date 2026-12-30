@@ -211,6 +211,38 @@ class Modes(unittest.TestCase):
             node.reposition.assert_called_with(11)
             self.assertEqual(node.camera,'follow')
 
+    def test_forward_hold(self):
+        for confirmed, fast in ((True, False), (True, True), (None, False)):
+            node = SimpleNamespace(notice_until=0., camera="follow", course=None,
+                sim=SimpleNamespace(robot=0), action="", driving=False, blocked=False,
+                deadline=0, mode=None, label=-1, gait=Mock(), vel=Mock(),
+                update_camera=Mock(), forward_hold=Mock())
+            node.forward_hold.confirmed.return_value = confirmed
+            with patch('pavlov_mini_pybullet_node.pb.getBasePositionAndOrientation',
+                       return_value=((0,0,.16),(0,0,0,1))), patch(
+                       'pavlov_mini_pybullet_node.pb.getKeyboardEvents') as keys, patch(
+                       'pavlov_mini_pybullet_node.pb.addUserDebugText'), patch(
+                       'pavlov_mini_pybullet_node.time.monotonic') as clock:
+                keys.return_value = {ord('w'):pb.KEY_IS_DOWN}
+                if fast:
+                    keys.return_value[pb.B3G_SHIFT] = pb.KEY_IS_DOWN
+                for sec in range(13):
+                    clock.return_value = sec
+                    PavlovMiniPybullet.keys(node)
+                self.assertEqual(node.driving, confirmed is True)
+                self.assertEqual(node.vel.publish.call_args.args[0].linear.x,
+                                 (.56 if fast else .16) if confirmed else 0.)
+                node.forward_hold.confirmed.return_value = False
+                PavlovMiniPybullet.keys(node)
+                self.assertFalse(node.driving)
+                self.assertEqual(node.vel.publish.call_args.args[0].linear.x,0.)
+                node.forward_hold.confirmed.return_value = True
+                PavlovMiniPybullet.keys(node)
+                self.assertFalse(node.driving)
+                keys.return_value = {}
+                PavlovMiniPybullet.keys(node)
+                self.assertFalse(node.blocked)
+
     def test_native(self):
         node = SimpleNamespace(notice_until=0.,camera="follow", course=None,sim=SimpleNamespace(robot=0), action="", driving=False, blocked=False,
                                deadline=0, mode=None, label=-1, gait=Mock(), vel=Mock())

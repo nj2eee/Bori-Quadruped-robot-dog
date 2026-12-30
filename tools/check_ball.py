@@ -59,8 +59,13 @@ def check(n):
             pb.computeProjectionMatrixFOV(48,520/300,.02,5),renderer=pb.ER_TINY_RENDERER)[2]
         return np.hstack([cv2.resize(cv2.cvtColor(np.asarray(img),cv2.COLOR_RGBA2BGR),(520,300)),preview.copy()])
 
-    spin(2)
+    # ROS discovery can exceed two seconds on a busy Pi. Wait for the
+    # first valid joint sample before timing the actual tracking trial.
+    deadline = time.monotonic()+8
+    while not n.started and time.monotonic()<deadline:
+        spin(.05)
     assert n.started and n.gait.wait_for_service(timeout_sec=5)
+    spin(1.)
     press('l')
     assert n.ball.active
     next_photo = 0.
