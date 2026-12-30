@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BORI / Flight recorder</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1014;color:#ecf2f7;font:15px system-ui,sans-serif;--lime:#c8fa67;--muted:#a3afbc;--edge:#29333c}main{max-width:1320px;margin:auto;padding:24px}header,section,.row{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{padding-bottom:22px;border-bottom:1px solid var(--edge)}b.logo{font-size:24px;letter-spacing:4px;color:var(--lime)}small,h2,th{font:600 11px system-ui;letter-spacing:1.3px;color:var(--muted);text-transform:uppercase}h2{margin:0 0 17px}section{margin:18px 0}article{background:#141b22;border:1px solid var(--edge);border-radius:14px;padding:20px;min-width:0}section article{flex:1;min-width:160px}strong{display:block;font:500 27px ui-monospace,monospace;margin-top:9px;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}.wide{grid-column:span 2}#live{color:var(--lime)}.warn{color:#ffb159!important}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:9px 4px;border-bottom:1px solid var(--edge)}td,output{font:14px ui-monospace,monospace}tr:last-child td{border:0}td:last-child,th:last-child{text-align:right}canvas{width:100%;height:98px}#feet{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}#feet div{padding:12px;background:#232e39;text-align:center;border-radius:7px}#feet .on{background:#c8fa6724;color:var(--lime)}.row{font-size:13px;color:var(--muted);padding:7px 0}output{color:#eff4f8;overflow-wrap:anywhere}#events{max-height:215px;overflow:auto}#cam{width:100%;max-height:190px;object-fit:contain}p{color:var(--muted);line-height:1.6;font-size:13px}#notice{color:#ffb159;overflow-wrap:anywhere}#notice:empty{display:none}.bar{display:inline-block;width:54px;height:5px;background:#303e49;margin-left:10px;border-radius:4px;vertical-align:middle}.bar i{height:100%;display:block;background:#90ccff;border-radius:4px}@media(max-width:880px){.grid{grid-template-columns:1fr 1fr}}@media(max-width:620px){.grid{display:block}article{margin-bottom:12px;padding:13px}main{padding:12px}.bar{display:none}section{gap:6px}section article{min-width:140px}}
+</style>
+<main>
+<header><div><b class="logo">BORI</b> &nbsp; <small>Flight recorder</small></div><output id="source"></output><output id="live">Connecting…</output></header>
+<p id="notice" role="alert"></p>
+<section id="cards"></section>
+<div class="grid">
+<article class="wide"><h2>Body attitude · degrees</h2><div id="angles" class="row"></div>
+<canvas id="plot" width="850" height="120"></canvas><small>Roll · green &nbsp; Pitch · blue &nbsp; ±30° chart</small></article>
+<article><h2>Ground contact</h2><div id="feet"></div><div id="contact"></div></article>
+<article class="wide"><h2>Joint commands · degrees</h2><table><thead><tr><th>Leg</th><th>Hip roll</th><th>Hip pitch</th><th>Knee</th></tr></thead><tbody id="joints"></tbody></table><p id="torque"></p><div id="efforts"></div></article>
+<article><h2>System health</h2><div id="system"></div></article>
+<article class="wide"><h2>Recent transitions · local time</h2><div id="events"></div></article>
+<article><h2>Camera · yellow ball</h2><img id="cam" alt="Optional camera preview" hidden><p id="vision"></p></article>
+</div><p>Read-only observer · Speed uses simulated displacement over wall time. A dash means unavailable or stale. Camera frames stay out of the log.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id), fmt=(x,u='',n=2)=>Number.isFinite(x)?x.toFixed(n)+u:'—';
+const historyData=[], legs=['Front left','Front right','Rear left','Rear right'];
+function add(root,tag,text,cls=''){const item=document.createElement(tag);item.className=cls;item.textContent=text;root.append(item);return item}
+function rows(id,items){const root=el(id);root.replaceChildren();for(const [k,v] of items){let r=add(root,'div','','row');add(r,'span',k);add(r,'output',v??'—')}}
+function render(s){
+ const d=s.data||{},g=d.guard||'—',ok=s.live&&d.imu&&d.command_deg&&d.feet&&d.guard;
+ el('source').textContent=d.namespace||'No source';
+ el('live').textContent=!s.live?'OFFLINE':ok?'● LIVE':'INCOMPLETE';
+ el('live').className=ok?'':'warn';
+ el('notice').textContent=[s.error?'Recorder error: '+s.error:'',...(d.alerts||[])].filter(Boolean).join(' · ');
+ let cards=el('cards');cards.replaceChildren();
+ for(const [k,v] of [['Motion guard',g],['Ground speed',fmt(d.speed,' m/s',3)],['Forward allowed',fmt(d.allowed?.[0],' m/s')],['Samples written',s.samples?.toLocaleString()??'—']]){
+ let a=add(cards,'article','');add(a,'small',k);add(a,'strong',v)}
+ el('angles').replaceChildren();['Roll','Pitch','Yaw'].forEach((a,i)=>add(el('angles'),'output',a+'  '+fmt(d.imu?.[i],'°',1)));
+ const ctx=el('plot').getContext('2d');ctx.clearRect(0,0,850,120);
+ historyData.push(d.imu);if(historyData.length>170)historyData.shift();
+ ctx.fillStyle='#31404c';for(let y of [10,60,110])ctx.fillRect(0,y,850,1);
+ ['#c8fa67','#90ccff'].forEach((color,j)=>{ctx.beginPath();ctx.lineWidth=2;ctx.strokeStyle=color;let gap=true;historyData.forEach((v,i)=>{if(!v){gap=true;return}ctx[gap?'moveTo':'lineTo'](850-(historyData.length-i)*5,60-v[j]*50/30);gap=false});ctx.stroke()});
+ el('feet').replaceChildren();legs.forEach((name,i)=>add(el('feet'),'div',name+' · '+(d.feet?d.feet[i]?'down':'up':'—'),d.feet?.[i]?'on':''));
+ rows('contact',[['Command mode',d.mode],['Action',d.action],['Eyes',d.eyes],['Terrain',d.terrain]]);
+ el('joints').replaceChildren();legs.forEach((name,i)=>{const tr=add(el('joints'),'tr','');add(tr,'td',name);for(let j=0;j<3;j++){let x=d.command_deg?.[3*i+j],td=add(tr,'td',fmt(x,'°',1));if(Number.isFinite(x))add(add(td,'span','','bar'),'i','').style.width=Math.min(100,Math.abs(x)/1.8)+'%'}});
+ el('torque').textContent='Simulated torque · N·m · peak magnitude '+fmt(d.peak_nm,'',3)+' · Joint RMS '+fmt(d.rms_nm,'',3);
+ rows('efforts',d.torque_nm?legs.map((name,i)=>[name,d.torque_nm.slice(3*i,3*i+3).map(x=>fmt(x)).join(' / ')]):[]);
+ rows('system',[['Host CPU',fmt(d.cpu_pct,'%',1)],['Thermal zone 0',fmt(d.temp_c,' °C',1)],['RAM used',fmt(d.ram_pct,'%',1)],['Pack',fmt(d.pack?.[0],' V')],['Current',fmt(d.pack?.[1],' A')],['Requested forward',fmt(d.requested?.[0],' m/s')],['Armed',d.armed==null?'—':d.armed?'Yes':'No'],['E-stop',d.estop==null?'—':d.estop?'Active':'Clear'],['Invalid messages',d.invalid],['Adapter age',fmt(s.age_ms,' ms',0)]]);
+ rows('events',(s.events||[]).map(e=>[new Date(e.time).toLocaleTimeString(),[e.guard,e.action,e.armed==null?'':e.armed?'armed':'disarmed',...e.alerts.filter(a=>a!==e.guard)].filter(Boolean).join(' · ')]));
+ el('cam').hidden=!d.camera;if(d.camera)el('cam').src='data:image/jpeg;base64,'+d.camera;else el('cam').removeAttribute('src');
+ el('vision').textContent=d.camera?(d.ball?'Yellow ball detected':'No yellow ball detected'):'Waiting for an optional image topic';
+}
+async function refresh(){try{const r=await fetch('/api/state',{signal:AbortSignal.timeout(1500)});render(await r.json())}catch{render({})}setTimeout(refresh,200)}
+render(/*INITIAL*/{});
+refresh();
+</script></html>

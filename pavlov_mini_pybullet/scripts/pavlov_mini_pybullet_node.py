@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """ROS 2 interface to the PyBullet Pavlov Mini simulation."""
 import os
+import signal
+from rclpy.signals import SignalHandlerOptions
 import time
 import pathlib
 import tempfile
@@ -779,15 +781,31 @@ class PavlovMiniPybullet(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = PavlovMiniPybullet()
+    # Let an in-flight physics callback finish before invalidating its publishers.
+    stopping = False
+
+    def request_stop(signum, frame):
+        nonlocal stopping
+        stopping = True
+
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
+    previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
+    node = None
+    executor = rclpy.executors.SingleThreadedExecutor()
     try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+        node = PavlovMiniPybullet()
+        executor.add_node(node)
+        while not stopping and rclpy.ok():
+            executor.spin_once(timeout_sec=.05)
+    except rclpy.executors.ExternalShutdownException:
         pass
     finally:
-        node.destroy_node()
+        executor.shutdown()
+        if node is not None:
+            node.destroy_node()
         rclpy.try_shutdown()
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
 
 
 if __name__ == '__main__':

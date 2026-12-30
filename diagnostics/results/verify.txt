@@ -1,0 +1,16 @@
+test tests::missing_and_tilt ... ok
+test tests::stale_hides_values ... ok
+test tests::bounded_and_restart ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+PASS: JPEG preview and yellow ball
+speed 0.0 xyz (-0.022444490683796094, -8.006541730033888e-05, 0.15967875386786512) contacts [True, True, True, True]
+speed 0.56 xyz (0.8084359448239262, 0.009983692789295494, 0.17879900496680318) contacts [True, True, False, False]
+speed 0.56 xyz (1.7843889995998847, 0.019520192747523132, 0.17841866860834618) contacts [False, False, True, False]
+speed 0.0 xyz (1.8147173179873373, 0.016133748918499183, 0.15959747701009164) contacts [True, True, True, False]
+speed None xyz (1.8083121474088093, 0.01633732269654433, 0.1597201747767973) contacts [True, True, True, True]
+speed None xyz (1.806192218003513, 0.016451993707420367, 0.15971810973968925) contacts [True, True, True, True]
+speed 0.0 xyz (1.797919748917603, 0.01667971451271422, 0.1597198110034129) contacts [True, True, True, True]
+speed 0.0 xyz (1.7938330911519254, 0.016802166244793672, 0.15969180574339703) contacts [True, True, True, True]
+Run: 0.3011 m/s, peak tilt 2.81 deg, lateral 0.0201 m
+PASS: forward travel 1.807 m and stable stop
+PASS: 190 records, 49 running samples, camera redaction, sensor loss

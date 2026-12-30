@@ -1,0 +1,10 @@
+speed 0.0 xyz (-0.038167449841341156, -4.2909085917952856e-07, 0.15965087204833275) contacts [True, True, False, True]
+speed 0.56 xyz (0.8987580831166901, 0.003724493061720731, 0.17892999912024082) contacts [True, False, False, True]
+speed 0.56 xyz (1.9477338988313528, 0.020607070766183518, 0.17861819593737335) contacts [True, False, False, False]
+speed 0.0 xyz (1.9823605924502796, 0.01996310636286091, 0.15962890365257432) contacts [True, True, True, True]
+speed None xyz (1.9763489157874694, 0.019965716269284818, 0.1596287379143556) contacts [True, True, True, True]
+speed None xyz (1.9743596154843228, 0.020055677439311494, 0.15962713934427827) contacts [True, False, True, True]
+speed 0.0 xyz (1.9663413012190456, 0.02014351508263038, 0.1596372169272335) contacts [True, False, True, True]
+speed 0.0 xyz (1.9623311366685916, 0.020164071135975865, 0.1596319113460863) contacts [True, True, True, True]
+Run: 0.3310 m/s, peak tilt 2.36 deg, lateral 0.0234 m
+PASS: forward travel 1.986 m and stable stop

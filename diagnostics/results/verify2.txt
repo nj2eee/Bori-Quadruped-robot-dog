@@ -1,0 +1,12 @@
+PASS: JPEG preview and yellow ball
+speed 0.0 xyz (-0.0226294420872526, -9.235522642678591e-05, 0.15969561583169922) contacts [True, True, True, True]
+speed 0.56 xyz (0.9218431324099643, 0.013705998579538648, 0.17952489816240796) contacts [False, False, True, False]
+speed 0.56 xyz (1.9625898140516138, 0.01775027608366491, 0.17895682591763176) contacts [False, True, True, False]
+speed 0.0 xyz (2.0100157808732626, 0.015540643834608044, 0.1596158886847243) contacts [True, True, True, True]
+speed None xyz (2.0035118233445552, 0.015521766895904784, 0.15958584490305303) contacts [True, True, True, True]
+speed None xyz (2.0012215043992416, 0.01563446265593713, 0.15958103667525889) contacts [True, True, True, True]
+speed 0.0 xyz (1.992686131881609, 0.015591407619150285, 0.15955100119568819) contacts [True, True, True, True]
+speed 0.0 xyz (1.9888160043665621, 0.015463157545832811, 0.15969962963779538) contacts [True, True, True, True]
+Run: 0.3309 m/s, peak tilt 2.24 deg, lateral 0.0187 m
+PASS: forward travel 1.985 m and stable stop
+PASS: 191 records, 53 running samples, camera redaction, sensor loss

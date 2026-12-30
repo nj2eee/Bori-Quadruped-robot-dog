@@ -1,5 +1,7 @@
 # Bori quadruped on ROS 2 Lyrical
 
+This branch adds a [Rust monitoring dashboard and black box recorder](diagnostics/README.md). See the [UTM results](diagnostics/UTM.md) for simulation coverage and limits.
+
 ## Twelve standard DS3218 servos and simulated IMU feedback
 
 **Shift + W** uses the performance trot in the flat PyBullet simulator. The revised controller averaged **0.324 m/s** over three six-second UTM runs. [See the endurance report, torque limitations and logs](stress-results/README.md). The [earlier preset benchmarks](VALIDATION.md#speed-tests) predate command smoothing.
