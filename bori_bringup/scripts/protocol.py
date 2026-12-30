@@ -47,6 +47,10 @@ def target(seq, angles, limits):
 
 def decode(line):
     kind, *fields = line.split(',')
+    if kind == 'POWER' and len(fields) == 2:
+        volts, amps = map(float, fields)
+        if 0 <= volts <= 36 and abs(amps) <= 81.92:
+            return kind, [volts, amps]
     if kind == 'CONTACT' and len(fields) == 4 and set(fields) <= {'0','1'}:
         return kind, [v == '1' for v in fields]
     if kind == 'IMU' and len(fields) == 10:

@@ -4,7 +4,7 @@
 
 **Shift + W** uses the performance trot in the flat PyBullet simulator. Eight starts averaged **0.355 m/s** compared with 0.257 m/s on the standard branch. The estimated positive joint work fell from 15.28 to 8.51 J/m. Peak tilt and braking travel increased slightly. [See the UTM benchmark and limitations](VALIDATION.md#speed-tests).
 
-The 6 V motor limits are estimates. Hardware output limits and firmware are unchanged. Earlier Pi, terrain and feature measurements below are historical PRO results unless specifically marked standard.
+The 6 V motor limits are estimates. The physical forward command remains capped at 0.06 m/s. Read [DS3218 motion safeguards and UTM results](MOTION_GUARD.md) before commissioning. The bridge now supports optional pack telemetry. Earlier Pi, terrain and feature measurements below are historical PRO results unless specifically marked standard.
 
 [Controller designs, quote-only Gerbers and IMU mounting](hardware/BORI.md)
 
@@ -120,7 +120,7 @@ The Pi uses the calibrated HP camera for motion and terrain cues. The simulation
 
 ## Standard DS3218 and simulated IMU balance
 
-The Bori simulator now runs on an open plane with 12 modeled standard DS3218 actuators. The measured speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. See [validation and limitations](VALIDATION.md). The firmware and hardware movement limits are unchanged.
+The Bori simulator now runs on an open plane with 12 modeled standard DS3218 actuators. The measured speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. See [validation and limitations](VALIDATION.md). The optimized run remains simulation only.
 
 ![Bori performing a handshake, seated beg and small hop in PyBullet](docs/bori-actions.gif)
 

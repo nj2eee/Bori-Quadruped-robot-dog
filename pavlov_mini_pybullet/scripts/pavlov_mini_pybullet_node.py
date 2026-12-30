@@ -101,7 +101,7 @@ class PavlovMiniPybullet(Node):
                 self.declare_parameter('balance',True).value)
             self.create_service(SetGait,'/bori_sim/trick',self.trick)
             self.status = self.create_publisher(String,'/bori_sim/action',1)
-            self.create_subscription(Twist,'/bori_sim/vel_cmd',self.intent,1)
+            self.create_subscription(Twist,'/bori_sim/guarded_vel',self.intent,1)
             self.turn_until = 0
             self.rest = targets(self.motors.joints,'shake',0.)
         if self.drive:

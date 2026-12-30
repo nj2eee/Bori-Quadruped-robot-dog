@@ -1,12 +1,14 @@
 # BORI | Performance trot for 12 standard DS3218 servos
 
+See [current controller safeguards and retests](MOTION_GUARD.md). The benchmarks below describe the earlier performance preset.
+
 ## Speed tests
 
 Ubuntu ARM64 in UTM, ROS 2 Lyrical, PyBullet DIRECT. Shift + W now requests
 0.56 in simulation. The straight trot transitions over 300 ms to a 210 ms
 period, 58% stance, 170 mm nominal depth and 14 mm lift. The vertical foot
 trajectory lags the horizontal phase by 7.5% of a cycle. The 2.5 kg mass,
-6 V assumptions, motor limits, IMU loop and hardware limits are unchanged.
+6 V assumptions, motor limits, IMU loop and hardware limits were unchanged in that benchmark.
 The sampler uses numeric periods for legacy tests. Use --performance in
 speed_sweep.py to exercise the new compiled preset.
 
@@ -93,7 +95,7 @@ transitions per foot. Braking excludes the 350 ms command timeout.
 
 [Replaying the PRO input on standard motors](tools/pwm-results/controls.csv)
 passed only 3/8 starts. Slow and walk passed 8/8 each. The previous Shift + W used 0.50 in
-simulation only. The hardware command limits and firmware are unchanged.
+simulation only. That comparison preceded the optional pack telemetry firmware.
 
 ## IMU stabilization
 

@@ -29,6 +29,8 @@ def test():
         cfg.write_text(json.dumps(CONFIG))
         rclpy.init(args=['--ros-args','-r','__ns:=/vision_test','-p','camera_calibration:='+str(cfg)])
         n = Replay()
+        from pavlov_mini_msgs.msg import ContactDetection
+        contacts = n.create_publisher(ContactDetection,'contact_detection',1)
         imu = n.create_publisher(Imu,'imu_data',1)
         vel = n.create_publisher(Twist,'vel_cmd',1)
         cmd = Twist()
@@ -54,6 +56,10 @@ def test():
                         m.orientation.y = math.sin(pitch/2)
                         m.orientation.w = math.cos((roll+pitch)/2)
                         imu.publish(m)
+                        feet = ContactDetection()
+                        feet.header.stamp = m.header.stamp
+                        feet.feet_stance = [True]*4
+                        contacts.publish(feet)
                     vel.publish(cmd)
                     next_tick += .015
                 rclpy.spin_once(n, timeout_sec=.005)

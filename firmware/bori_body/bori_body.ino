@@ -293,6 +293,29 @@ static void publishStatus() {
   Serial.println(lastSequence);
 }
 
+// Existing optional INA226 at 0x40 with a 1 milliohm Kelvin shunt.
+static bool packPresent = false;
+static bool readPack(uint8_t reg, uint16_t &value) {
+  Wire.beginTransmission(0x40);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(0x40, 2) != 2) return false;
+  value = uint16_t(Wire.read()) << 8;
+  value |= Wire.read();
+  return true;
+}
+
+static void publishPack() {
+  static uint32_t last = 0;
+  if (!packPresent || millis() - last < 50) return;
+  last = millis();
+  uint16_t bus, shunt, flags;
+  if (!readPack(0x06, flags) || !(flags & 8) || !readPack(2, bus) || !readPack(1, shunt)) return;
+  Serial.print("POWER,");
+  Serial.print(bus * .00125f, 4);
+  Serial.print(',');
+  Serial.println(int16_t(shunt) * .0025f, 4);
+}
+
 void setup() {
   // Set the power gate low before initializing any peripherals.
   pinMode(kServoPowerPin, OUTPUT);
@@ -314,6 +337,9 @@ void setup() {
     imuSensor.enableLinearAccelerometer(BNO080_SAMPLERATE_DELAY_MS);
   }
 
+  uint16_t maker, part;
+  packPresent = readPack(0xFE, maker) && maker == 0x5449 &&
+                readPack(0xFF, part) && (part & 0xFFF0) == 0x2260;
   lastPublishMs = millis();
   lastStatusMs = millis();
   Serial.println("READY,1");
@@ -333,5 +359,6 @@ void loop() {
   for (uint8_t i = 0; i < NUM_MOTORS; ++i) servomotors[i]->run(dt);
   sampleImu();
   publishRobotData();
+  publishPack();
   publishStatus();
 }

@@ -38,6 +38,8 @@ public:
         cmd.position.resize(12);
     }
 
+    double leg_phase(int i) const { return std::fmod(phase + ((i==1 || i==2) ? .5 : 0.),1.); }
+
     void advance(double dt, double forward, double lateral, double turn, double fast_period, bool low = false,
                  const std::array<double,4>& trim = {}) {
         double alpha = std::min(1., dt/.09);
@@ -53,7 +55,7 @@ public:
         double stance = .62 + blend*(trot.duty-.62);
         phase = std::fmod(phase+dt/period,1.);
         for (int i=0; i<4; ++i) {
-            double p = std::fmod(phase + ((i==1 || i==2) ? .5 : 0.),1.);
+            double p = leg_phase(i);
             double swing = std::max(0., (p-stance)/(1-stance));
             // Constant ground speed, smooth return with zero lift at both ends.
             double along = p < stance ? .5-p/stance : -.5+swing*swing*(3-2*swing);

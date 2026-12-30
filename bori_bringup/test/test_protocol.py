@@ -22,6 +22,11 @@ class ProtocolTests(unittest.TestCase):
         for v in [float('nan'),float('inf'),1.001,-1.001]:
             self.assertRaises(ValueError, p.target, 1, [v]*12, limits)
 
+    def test_power(self):
+        self.assertEqual(p.decode('POWER,11.8,-1.5'), ('POWER', [11.8, -1.5]))
+        for line in ['POWER,nan,0', 'POWER,12,inf', 'POWER,11', 'POWER,12,90']:
+            self.assertRaises(ValueError, p.decode, line)
+
     def test_sensors(self):
         self.assertEqual(p.decode('CONTACT,0,1,0,1')[1],[False,True,False,True])
         for line in ['CONTACT,1,0', 'CONTACT,0,1,2,0','IMU,0,0,0,0,0,0,0,0,0,0',

@@ -4,7 +4,7 @@ import time
 import serial
 import rclpy
 from rclpy.node import Node
-from sensor_msgs.msg import Imu, JointState
+from sensor_msgs.msg import Imu, JointState, BatteryState
 from std_msgs.msg import Bool
 from pavlov_mini_msgs.msg import ContactDetection
 from pavlov_mini_msgs.srv import ConnectServos
@@ -16,7 +16,11 @@ class Bridge(Node):
         super().__init__('bori_bridge')
         port = self.declare_parameter('port', '/dev/ttyACM0').value
         path = self.declare_parameter('calibration', '').value
+        self.limit = self.declare_parameter('pack_limit_a', 0.).value
+        if not 0 <= self.limit <= 32:
+            raise ValueError('Invalid pack_limit_a')
         self.limits = load_calibration(path) if path else None
+        self.pack = self.create_publisher(BatteryState, 'pack', 1)
         self.imu = self.create_publisher(Imu, 'imu_data', 1)
         self.feet = self.create_publisher(ContactDetection, 'contact_detection', 1)
         self.create_subscription(JointState, 'joints_control', self.command, 1)
@@ -27,6 +31,8 @@ class Bridge(Node):
         self.armed = False
         self.upright = False
         self.stamps = dict.fromkeys(('IMU', 'CONTACT', 'SET'), float('-inf'))
+        if self.limit:
+            self.stamps['POWER'] = float('-inf')
         self.usb.reset_input_buffer()
         self.exchange('DISABLE', 'ACK,DISABLE', 2)
         self.exchange('PING', 'PONG,1')
@@ -62,9 +68,21 @@ class Bridge(Node):
         line = raw.decode('ascii').strip()
         if line.startswith('ERR,'):
             raise ValueError(line)
-        if line.startswith(('IMU,', 'CONTACT,')):
+        if line.startswith(('IMU,', 'CONTACT,', 'POWER,')):
             kind, data = decode(line)
             stamp = self.get_clock().now().to_msg()
+            if kind == 'POWER':
+                msg = BatteryState()
+                msg.header.stamp = stamp
+                msg.voltage, msg.current = data[0], -data[1]
+                msg.temperature = msg.percentage = msg.capacity = float('nan')
+                msg.charge = msg.design_capacity = float('nan')
+                msg.present = True
+                if self.limit:
+                    valid = 10.2 < data[0] <= 12.7 and abs(data[1]) < self.limit
+                    self.stamps['POWER'] = time.monotonic() if valid else float('-inf')
+                self.pack.publish(msg)
+                return line
             if kind == 'IMU':
                 msg = Imu()
                 msg.header.stamp, msg.header.frame_id = stamp, 'base_link'
@@ -124,7 +142,7 @@ class Bridge(Node):
                 break
         if self.armed and not self.ready():
             self.off()
-            self.get_logger().error('Lost sensor or command stream, or excessive tilt')
+            self.get_logger().error('Lost telemetry, command timeout, pack fault or excessive tilt')
 
 
 def main():

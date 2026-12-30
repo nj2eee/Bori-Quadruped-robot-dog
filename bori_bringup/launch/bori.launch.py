@@ -17,6 +17,7 @@ def start(context):
     urdf = PathJoinSubstitution([FindPackageShare('pavlov_mini_description'),
                                  'urdf', 'pavlov_mini.urdf'])
     nodes = []
+    hardware_profile = arg('hardware_profile') == 'true'
     face = arg('face_port')
     preview = arg('face_preview') == 'true'
     if face and mode == 'sim':
@@ -55,7 +56,8 @@ def start(context):
     elif mode != 'sensors':
         nodes.append(Node(package='gait_control_ros2', executable='bori_controller',
                           parameters=[{'robot_name': namespace, 'urdf_path': urdf,
-                                       'vision_balance': assisted}],
+                                       'vision_balance': assisted, 'hardware_profile': hardware_profile,
+                                       'pack_limit_a': float(arg('pack_limit_a'))}],
                           output='screen'))
     if mode == 'sim':
         if os.getenv('BORI_SPEECH') == '1':
@@ -65,6 +67,7 @@ def start(context):
         nodes.append(Node(package='pavlov_mini_pybullet', executable='pavlov_mini_pybullet_node.py',
                           prefix=arg('python'), output='screen',
                           parameters=[{'robot_name': namespace, 'use_gui': arg('gui') == 'true',
+                                       'balance': not hardware_profile,
                                        'face_preview': preview,
                                        'twist_test': twist, 'pavlov_look': look}]))
     else:
@@ -72,7 +75,8 @@ def start(context):
         if mode == 'hardware' and not path:
             raise ValueError('Hardware requires calibration:=/absolute/path/to/measured.json')
         nodes.append(Node(package='bori_bringup', executable='bridge.py', namespace=namespace,
-                          parameters=[{'port': arg('port'), 'calibration': ParameterValue(path, value_type=str)}],
+                          parameters=[{'port': arg('port'), 'pack_limit_a': float(arg('pack_limit_a')),
+                                       'calibration': ParameterValue(path, value_type=str)}],
                           output='screen'))
     return nodes
 
@@ -84,6 +88,8 @@ def generate_launch_description():
         DeclareLaunchArgument('twist_test', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('gui', default_value='false', choices=['true','false']),
         DeclareLaunchArgument('python', default_value='python3'),
+        DeclareLaunchArgument('hardware_profile', default_value='false', choices=['true','false']),
+        DeclareLaunchArgument('pack_limit_a', default_value='0.0'),
         DeclareLaunchArgument('camera', default_value='/dev/video0'),
         DeclareLaunchArgument('camera_calibration', default_value=''),
         DeclareLaunchArgument('audio', default_value='false', choices=['true','false']),
