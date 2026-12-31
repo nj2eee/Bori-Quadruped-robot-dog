@@ -330,3 +330,7 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## Source and design references
 
 Based on [Bori](https://github.com/nj2eee/Bori-Quadruped-robot-dog/commit/548a852019e1554268000b1d7df8b594b42de339) and Andrés Flores' [Pavlov Mini](https://gitlab.com/anflores/pavlov_mini/-/tree/36d35051bb90fa1935a5e07e084e6ab4c818465a). [Print guide and Blender assembly](hardware/pavlov/3D_printing.md), [original parts](hardware/pavlov/components.md), KiCad projects, legacy eyes sketch and SparkFun library are under hardware/pavlov. The original BOM and boards describe the earlier hardware. Check mounts, belt geometry and power design before fabrication. Original ROS 1 workspace, duplicated video, manufacturing backups and caches are excluded from the ROS build. The body sketch derives from the team's USB-serial version. Retain upstream notices. Some original package licenses remain unspecified.
+
+## Mobile controller planning
+
+See the [mobile controller architecture and hardware planning](docs/mobile-controller-planning.md) for proposed joystick controls, live 3D visualization, telemetry, positional tracking, safety measures, hardware risks and development milestones. These features are planning proposals and require implementation and validation.
