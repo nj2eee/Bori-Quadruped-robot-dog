@@ -62,7 +62,9 @@ class FaceNode(Node):
             lambda m:self.state.watch(m.data,time.monotonic()),1)
         self.create_subscription(Terrain,'terrain',
             lambda m:self.state.terrain(m.kind,time.monotonic()),1)
-        self.create_subscription(Twist,'vel_cmd',self.velocity,1)
+        # In simulation, show the speed authorized by the motion guard.
+        velocity_topic = 'guarded_vel' if self.get_namespace() == '/bori_sim' else 'vel_cmd'
+        self.create_subscription(Twist,velocity_topic,self.velocity,1)
         self.create_service(SetBool,'face_rest',self.rest)
         self.create_timer(.05,self.update)
 

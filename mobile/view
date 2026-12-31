@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# A separate, read-only view of the running mobile simulator.
+set -eo pipefail
+cd "$(dirname "$0")/.."
+source /opt/ros/lyrical/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID="${BORI_MOBILE_DOMAIN:-90}"
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+py="${BORI_PYTHON:-.venv/bin/python}"
+if [[ ! -x "$py" ]]; then py=python3; fi
+exec "$py" mobile/view.py "$@"

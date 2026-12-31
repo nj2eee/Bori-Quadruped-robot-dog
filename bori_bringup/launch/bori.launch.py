@@ -1,7 +1,7 @@
 """Distinct topic trees keep simulation commands away from real servos."""
 import os
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, OpaqueFunction, Shutdown
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
@@ -31,7 +31,7 @@ def start(context):
         nodes.append(Node(package='bori_bringup', executable='voice.py',
                           namespace=namespace, output='screen',
                           parameters=[{'volume': float(arg('volume'))}]))
-    if preview or face or audio:
+    if preview or face or audio or (mode == 'sim' and os.getenv('BORI_MOBILE') == '1'):
         nodes.append(Node(package='bori_bringup', executable='face.py',
                           namespace=namespace, output='screen',
                           parameters=[{'preview': preview,
@@ -49,11 +49,11 @@ def start(context):
     twist = look or arg('twist_test') == 'true'
     if twist and mode != 'sim':
         raise ValueError('Twist experiment is simulation only')
-    if twist:
+    if twist and os.getenv("BORI_MOBILE") != "1":
         nodes.append(Node(package='joy', executable='game_controller_node',
                           parameters=[{'deadzone': 0.0, 'autorepeat_rate': 30.0}],
                           remappings=[('joy','/bori_sim/twist_joy')],output='screen'))
-    elif mode != 'sensors':
+    elif not twist and mode != 'sensors':
         nodes.append(Node(package='gait_control_ros2', executable='bori_controller',
                           parameters=[{'robot_name': namespace, 'urdf_path': urdf,
                                        'vision_balance': assisted, 'hardware_profile': hardware_profile,
@@ -64,12 +64,15 @@ def start(context):
             nodes.append(Node(package='bori_bringup', executable='speech.py',
                               respawn=True, respawn_delay=3.,
                               prefix=arg('python'), namespace=namespace, output='screen'))
+        # The mobile HTTP server lives in PyBullet. Close its companion nodes
+        # when the window exits so a relaunch cannot leave two gait controllers.
+        lifecycle = {'on_exit': Shutdown(reason='Mobile simulator exited')} if os.getenv('BORI_MOBILE') == '1' else {}
         nodes.append(Node(package='pavlov_mini_pybullet', executable='pavlov_mini_pybullet_node.py',
                           prefix=arg('python'), output='screen',
                           parameters=[{'robot_name': namespace, 'use_gui': arg('gui') == 'true',
                                        'balance': not hardware_profile,
                                        'face_preview': preview,
-                                       'twist_test': twist, 'pavlov_look': look}]))
+                                       'twist_test': twist, 'pavlov_look': look}], **lifecycle))
     else:
         path = arg('calibration') if mode == 'hardware' else ''
         if mode == 'hardware' and not path:

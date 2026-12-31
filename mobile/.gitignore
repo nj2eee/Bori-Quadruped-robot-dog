@@ -1,0 +1,9 @@
+*.apk
+*.idsig
+*.jks
+*.p12
+*.keystore
+*.key
+Bori-*.png
+android/speech/*.aar
+android/speech/*.zip

@@ -60,7 +60,7 @@ class Viewer:
             pb.changeVisualShape(self.robot, i, rgbaColor=color)
         self.proj = pb.computeProjectionMatrixFOV(44, 1.6, .01, 10)
 
-    def draw(self, pose, joints, state, speed):
+    def draw(self, pose, joints, state, speed, footer=None):
         self.screen.fill('#101e32')
         if pose and joints:
             p, q = pose.position, pose.orientation
@@ -79,7 +79,7 @@ class Viewer:
         label(18,12,'BORI   /   SIM',self.bold,'#ffad62')
         label(255,12,state,self.bold,'#76ebce')
         label(645,14,f'{speed:5.1f} cm/s')
-        label(15,560,'WASD  Q/E Turn  Ctrl Slow  Shift Run  T Sit/Stand  H Shake  B Beg  J Jump  M Dance  Space Stop')
+        label(15,560,footer or 'WASD  Q/E Turn  Ctrl Slow  Shift Run  T Sit/Stand  H Shake  B Beg  J Jump  M Dance  Space Stop')
         pg.display.flip()
 
 

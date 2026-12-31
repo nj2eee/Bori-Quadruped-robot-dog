@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -eo pipefail
+cd "$(dirname "$0")/.."
+export BORI_MOBILE=1 BORI_COURSE=0 BORI_SPEECH=0 BORI_BALL_DEMO=0
+export PYTHONPATH="$PWD/mobile:${PYTHONPATH:-}"
+args=(gui:="${BORI_MOBILE_GUI:-false}" audio:="${BORI_AUDIO:-false}")
+case "${1:-pilot}" in
+ pilot) ;;
+ course) export BORI_COURSE=1 ;;
+ twist) args+=(twist_test:=true) ;;
+ look) args+=(pavlov_look:=true) ;;
+ *) echo 'Use pilot, course, twist or look'; exit 1 ;;
+esac
+export ROS_DOMAIN_ID="${BORI_MOBILE_DOMAIN:-90}"
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+exec ./tools/bori sim "${args[@]}"

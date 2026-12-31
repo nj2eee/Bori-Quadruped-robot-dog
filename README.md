@@ -1,5 +1,23 @@
 # Bori quadruped on ROS 2 Lyrical
 
+## Bori for Android
+
+Control the DS3218 **PyBullet simulator** from your phone. Drag the 3D model to rotate it, use the sticks to drive, or tap the microphone for offline English commands.
+
+[Download Bori 1.7 for Android](https://github.com/nj2eee/Bori-Quadruped-robot-dog/releases/download/bori-android-v1.7/Bori.apk) · [Start the simulator and pair your phone](mobile/README.md)
+
+| Drive | Skills | Sensors |
+| :---: | :---: | :---: |
+| ![Yellow Bori model, gait selector, joysticks and stop button](docs/mobile/drive.png) | ![Posture, tricks, ball tracking and voice controls](docs/mobile/skills.png) | ![Motion guard, orientation, foot contact and position trail](docs/mobile/sensors.png) |
+
+### Landscape Twist mode
+
+![Landscape controller with front and rear sticks and dedicated Twist left and Twist right buttons](docs/mobile/twist.png)
+
+Start a [Twist session](mobile/README.md#twist) and tap **Enable**. Hold **Twist left** or **Twist right** and release to center.
+
+*These screenshots show the controller with test telemetry. The 3D model is an interactive preview and does not show live joint angles.*
+
 ## Twelve standard DS3218 servos and simulated IMU feedback
 
 **Shift + W** uses the performance trot in the flat PyBullet simulator. The revised controller averaged **0.324 m/s** over three six-second UTM runs. [See the endurance report, torque limitations and logs](stress-results/README.md). The [earlier preset benchmarks](VALIDATION.md#speed-tests) predate command smoothing.
@@ -333,4 +351,4 @@ Based on [Bori](https://github.com/nj2eee/Bori-Quadruped-robot-dog/commit/548a85
 
 ## Mobile controller planning
 
-See the [mobile controller architecture and hardware planning](docs/mobile-controller-planning.md) for proposed joystick controls, live 3D visualization, telemetry, positional tracking, safety measures, hardware risks and development milestones. These features are planning proposals and require implementation and validation.
+See the [mobile controller architecture and hardware planning](docs/mobile-controller-planning.md) for proposed joystick controls, live 3D visualization, telemetry, positional tracking, safety measures, hardware risks and development milestones. For the features available in the simulator today, see the [mobile guide](mobile/README.md). Hardware control remains a proposal.
