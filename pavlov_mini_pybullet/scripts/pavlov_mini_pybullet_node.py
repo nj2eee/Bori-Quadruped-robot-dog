@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """ROS 2 interface to the PyBullet Pavlov Mini simulation."""
 import os
-import signal
-from rclpy.signals import SignalHandlerOptions
 import time
 import pathlib
 import tempfile
@@ -47,11 +45,8 @@ class PavlovMiniPybullet(Node):
         temp.close()
         self._temp_urdf = pathlib.Path(temp.name)
         gui = bool(self.get_parameter('use_gui').value)
-        self.mobile = None
-        mobile = robot_name == 'bori_sim' and os.getenv('BORI_MOBILE') == '1'
-        self.mobile_gui = mobile and gui
-        self.drive = mobile or gui and robot_name == 'bori_sim' and os.getenv('BORI_KEYS') == '1'
-        client = (pb.connect(pb.GUI, options='--width=960 --height=640') if self.drive and gui
+        self.drive = gui and robot_name == 'bori_sim' and os.getenv('BORI_KEYS') == '1'
+        client = (pb.connect(pb.GUI, options='--width=960 --height=640') if self.drive
                   else pb.connect(pb.GUI if gui else pb.DIRECT))
         if client < 0:
             raise RuntimeError('PyBullet connection failed')
@@ -103,7 +98,9 @@ class PavlovMiniPybullet(Node):
             self.motors = Actuators(self.sim,
                 self.declare_parameter('servo_voltage',6.).value,
                 self.declare_parameter('mass_kg',2.5).value,
-                self.declare_parameter('balance',True).value)
+                self.declare_parameter('balance',True).value,
+                self.declare_parameter('servo_model','hybrid').value,
+                self.declare_parameter('pro_joint','hip2').value)
             self.create_service(SetGait,'/bori_sim/trick',self.trick)
             self.status = self.create_publisher(String,'/bori_sim/action',1)
             self.create_subscription(Twist,'/bori_sim/guarded_vel',self.intent,1)
@@ -131,17 +128,13 @@ class PavlovMiniPybullet(Node):
                     pb.resetDebugVisualizerCamera(.54,0,-78,[0,0,.12])
             if not self.course and not self.twist:
                 self.create_subscription(String,'/bori_sim/motion_guard',self.guard_update,10)
-                # Load OpenCV and upload the mesh before IMU publication begins.
-                from ball_sim import BallSim
-                self.ball = BallSim()
-                self.ball.prepare()
+                self.ball = None
                 self.spoken = None
                 self.voice_ball = False
                 self.mic_until = 0.
-                if mobile or os.getenv('BORI_SPEECH') == '1':
+                if os.getenv('BORI_SPEECH') == '1':
                     self.feedback = self.create_publisher(String,'/bori_sim/speech_feedback',4)
-                    if not mobile:
-                        self.create_subscription(String,'/bori_sim/speech',self.speech,4)
+                    self.create_subscription(String,'/bori_sim/speech',self.speech,4)
                 self.demo_pending = os.getenv('BORI_BALL_DEMO') == '1'
                 self.create_service(SetBool,'/bori_sim/track_ball',self.track_service)
             self.keyboard = self.create_timer(.04, self.keys)
@@ -165,10 +158,6 @@ class PavlovMiniPybullet(Node):
             for i,a in zip(self.motors.ids,self.requested):
                 pb.resetJointState(self.sim.robot,i,a)
             self.started = True
-        if mobile:
-            from mobile_pilot import MobilePilot
-            self.autoplay = False
-            self.mobile = MobilePilot(self)
         self.tick = 0
         self.last_physics = time.monotonic()
         self.physics_budget = 0.
@@ -422,7 +411,7 @@ class PavlovMiniPybullet(Node):
         from ball_sim import BallSim
         if not self.ball:
             self.ball = BallSim()
-        if not self.ball.staged:
+        if self.ball.body is None:
             self.move_ball()
         self.ball.reset()
         self.ball.active = True
@@ -537,12 +526,9 @@ class PavlovMiniPybullet(Node):
                 int(name == 'left') - int(name == 'right'))
 
     def keys(self):
-        mobile = getattr(self,"mobile",None)
         pos, quat = pb.getBasePositionAndOrientation(self.sim.robot)
         yaw = np.degrees(pb.getEulerFromQuaternion(quat)[2])
-        if mobile:
-            mobile.update(pos, quat)
-        events = {} if mobile else pb.getKeyboardEvents()
+        events = pb.getKeyboardEvents()
         down = {k for k,v in events.items() if v & pb.KEY_IS_DOWN}
         if getattr(self,'twist',None):
             self.twist_keys(down,events)
@@ -556,8 +542,7 @@ class PavlovMiniPybullet(Node):
                     self.set_tracking(True)
             self.ball_input(events,down,pos,quat)
         tracking = getattr(self,'ball',None) and self.ball.active
-        if not mobile or self.mobile_gui:
-            self.update_camera(events,down,pos,yaw)
+        self.update_camera(events,down,pos,yaw)
         toggle = 'stand' if self.action == 'sit' else 'sit'
         for k, name in ((ord('t'),toggle),(ord('h'),'shake'),(ord('b'),'beg'),(ord('j'),'jump'),(ord('m'),'dance')):
             if (events.get(k,0) | events.get(k-32,0)) & pb.KEY_WAS_TRIGGERED:
@@ -584,9 +569,6 @@ class PavlovMiniPybullet(Node):
                 x, y, z = self.voice_axes(time.monotonic())
         mode, target = velocity(x, y, z, pb.B3G_CONTROL in down,
                                 pb.B3G_SHIFT in down and not getattr(self,'spoken',None))
-        if mobile and any(mobile.axes):
-            x,y,z = mobile.axes
-            mode, target = velocity(x,y,z,mobile.speed == 'Slow',mobile.speed == 'Run')
         moving = bool(x or y or z) and self.action in ('','sit')
         if tracking:
             state, forward, turn, _ = self.ball.result
@@ -633,11 +615,10 @@ class PavlovMiniPybullet(Node):
             label = 'Ball: '+state+' | L off   R move'
             if label != self.mode:
                 self.get_logger().info(label)
-        if mobile:
-            self.mode = label
-            return
         if self.camera == 'free':
             label += ' | Free camera'
+        if now < self.notice_until:
+            label = self.notice
         if label != self.mode:
             self.label = pb.addUserDebugText(label, [0,0,.115], [.05,.1,.2], 1.4,
                                              parentObjectUniqueId=self.sim.robot,
@@ -786,17 +767,11 @@ class PavlovMiniPybullet(Node):
         scan.range_min = 0.01
         scan.range_max = 8.0
         scan.ranges = ranges.tolist()
-        if self.mobile:
-            self.mobile.scan = [round(float(v),2) if np.isfinite(v) else 8 for v in ranges[::max(1,len(ranges)//90)]]
         scan_pub = self.scan_pub
         scan.intensities = []
         scan_pub.publish(scan)
 
     def destroy_node(self):
-        if self.mobile:
-            self.mobile.server.shutdown()
-        if getattr(self, 'ball', None):
-            self.ball.close()
         try:
             pb.disconnect()
         except Exception:
@@ -806,31 +781,15 @@ class PavlovMiniPybullet(Node):
 
 
 def main(args=None):
-    # Let an in-flight physics callback finish before invalidating its publishers.
-    stopping = False
-
-    def request_stop(signum, frame):
-        nonlocal stopping
-        stopping = True
-
-    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
-    previous = {sig: signal.signal(sig, request_stop) for sig in (signal.SIGINT, signal.SIGTERM)}
-    node = None
-    executor = rclpy.executors.SingleThreadedExecutor()
+    rclpy.init(args=args)
+    node = PavlovMiniPybullet()
     try:
-        node = PavlovMiniPybullet()
-        executor.add_node(node)
-        while not stopping and rclpy.ok():
-            executor.spin_once(timeout_sec=.05)
-    except rclpy.executors.ExternalShutdownException:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
-        executor.shutdown()
-        if node is not None:
-            node.destroy_node()
+        node.destroy_node()
         rclpy.try_shutdown()
-        for sig, handler in previous.items():
-            signal.signal(sig, handler)
 
 
 if __name__ == '__main__':
