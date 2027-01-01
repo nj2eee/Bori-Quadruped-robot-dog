@@ -8,7 +8,7 @@ import argparse
 from ament_index_python.packages import get_package_prefix
 import json
 
-def run(path, case, sampler):
+def run(path, case, sampler, model='hybrid', pro_joint='hip2'):
     pb.resetSimulation()
     pb.setGravity(0,0,-9.8)
     pb.setTimeStep(1/240)
@@ -20,7 +20,7 @@ def run(path, case, sampler):
         floor=pb.loadURDF('plane.urdf')
     pb.changeDynamics(floor,-1,lateralFriction=1.,spinningFriction=.01,rollingFriction=.01)
     sim = PavlovMiniSim(str(path),[0,0,.17],[0,0,0],floor)
-    m = Actuators(sim)
+    m = Actuators(sim, model=model, pro_joint=pro_joint)
     n = dict(walk=1800, transition=400, sit=300, twist=400)[case]
     sequence = None
     rest = targets(m.joints,'shake',0)
@@ -81,7 +81,9 @@ def run(path, case, sampler):
             low=np.minimum(low,angles)
             high=np.maximum(high,angles)
             # Count all joints at the model ceiling, without changing its torque law.
-            limited = np.array([abs(s[3]) >= .999*m.stall for s in states])
+            limits = np.asarray(m.stall_by_joint)
+            limited = np.array([abs(s[3]) >= .999*limit
+                                for s,limit in zip(states,limits)])
             by_joint += limited
             saturated += int(limited.sum())
             consecutive = consecutive+1 if limited.any() else 0
@@ -100,8 +102,11 @@ def run(path, case, sampler):
             if k%14400==14399:
                 print(case,round(t),p,peak,flush=True)
     print(json.dumps(dict(case=case,seconds=n,travel=end[0]-start[0],drift=drift,
+        servo_model=m.model,pro_joint=m.pro_joint,
         brake=math.dist(p[:2],end[:2]),peak_tilt=peak,max_yaw=yaw,min_z=min_z,
-        peak_Nm=torque,stall_Nm=m.stall,rms_Nm=math.sqrt(sq/(240*n*12)),
+        peak_Nm=torque,stall_Nm=max(m.stall_by_joint),
+        stall_Nm_by_joint=dict(zip(m.names,m.stall_by_joint)),
+        rms_Nm=math.sqrt(sq/(240*n*12)),
         positive_J=energy,peak_rad_s=speed,max_excursion_deg=max(np.degrees(high-low)),
         saturation_pct=100*saturated/(n*240*12),longest_any_ms=max_run*1000/240,
         worst_joint_pct=100*int(by_joint.max())/(n*240),
@@ -111,6 +116,8 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('cases', nargs='+', choices=('walk','transition','sit','twist'))
     parser.add_argument('--sampler', type=Path, help='Override the installed bori_sample executable')
+    parser.add_argument('--model', choices=('standard','pro','hybrid'), default='hybrid')
+    parser.add_argument('--pro-joint', choices=('hip1','hip2','knee'), default='hip2')
     args=parser.parse_args()
     sampler = args.sampler or Path(get_package_prefix('gait_control_ros2'))/'lib/gait_control_ros2/bori_sample'
     pkg=Path(get_package_share_directory('pavlov_mini_description'))
@@ -122,6 +129,6 @@ if __name__=='__main__':
             'package://pavlov_mini_description/',str(pkg)+'/'))
         try:
             for case in args.cases:
-                run(path,case,sampler)
+                run(path,case,sampler,args.model,args.pro_joint)
         finally:
             pb.disconnect()
