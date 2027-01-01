@@ -1,24 +1,8 @@
 # Bori quadruped on ROS 2 Lyrical
 
-## Bori for Android
+## Eight DS3218 and four DS3218 PRO servos
 
-Control the DS3218 **PyBullet simulator** from your phone. Drag the 3D model to rotate it, use the sticks to drive, or tap the microphone for offline English commands.
-
-[Download Bori 1.7 for Android](https://github.com/nj2eee/Bori-Quadruped-robot-dog/releases/download/bori-android-v1.7/Bori.apk) · [Start the simulator and pair your phone](mobile/README.md)
-
-| Drive | Skills | Sensors |
-| :---: | :---: | :---: |
-| ![Yellow Bori model, gait selector, joysticks and stop button](docs/mobile/drive.png) | ![Posture, tricks, ball tracking and voice controls](docs/mobile/skills.png) | ![Motion guard, orientation, foot contact and position trail](docs/mobile/sensors.png) |
-
-### Landscape Twist mode
-
-![Landscape controller with front and rear sticks and dedicated Twist left and Twist right buttons](docs/mobile/twist.png)
-
-Start a [Twist session](mobile/README.md#twist) and tap **Enable**. Hold **Twist left** or **Twist right** and release to center.
-
-*These screenshots show the controller with test telemetry. The 3D model is an interactive preview and does not show live joint angles.*
-
-## Twelve standard DS3218 servos and simulated IMU feedback
+The hybrid simulation currently assigns one PRO servo to each leg's `hip2` joint. This is a candidate allocation based on the performance branch's modeled torque and speed tradeoffs. The other eight joints use the standard DS3218 model. Switch among all-standard, all-PRO and hybrid models with the `servo_model` ROS parameter. In hybrid mode, `pro_joint` selects `hip1`, `hip2` or `knee` as the PRO joint family. See [hybrid actuator development and comparison steps](docs/hybrid-servo-development.md).
 
 **Shift + W** uses the performance trot in the flat PyBullet simulator. The revised controller averaged **0.324 m/s** over three six-second UTM runs. [See the endurance report, torque limitations and logs](stress-results/README.md). The [earlier preset benchmarks](VALIDATION.md#speed-tests) predate command smoothing.
 
@@ -136,9 +120,9 @@ The Pi uses the calibrated HP camera for motion and terrain cues. The simulation
 
 [Calibration, operating limits and test results](docs/hp-imu.md) cover the optional ROS 2 controller. It estimates slope on a straight test lane with visible parallel borders, flags repeated step edges, and trims leg extension from BNO085 roll, pitch and angular velocity. Stair candidates stop walking. Physical validation is pending. The earlier PyBullet course uses privileged terrain data and cannot predict this controller’s hardware performance.
 
-## Standard DS3218 and simulated IMU balance
+## Hybrid DS3218 and simulated IMU balance
 
-The Bori simulator now runs on an open plane with 12 modeled standard DS3218 actuators. The measured speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. See [validation and limitations](VALIDATION.md). The optimized run remains simulation only.
+The Bori simulator runs on an open plane with eight modeled standard DS3218 and four modeled DS3218 PRO actuators. Speed depends on an assumed 2.5 kg mass, 6 V supply and ideal fused IMU. These are model results, not physical measurements. See [validation and limitations](VALIDATION.md) and the [hybrid actuator report](docs/hybrid-servo-development.md). Hardware fit, electrical behavior and thermal limits remain unverified.
 
 ![Bori performing a handshake, seated beg and small hop in PyBullet](docs/bori-actions.gif)
 
@@ -147,7 +131,7 @@ The Bori simulator now runs on an open plane with 12 modeled standard DS3218 act
 Start with ROS 2 Lyrical and colcon installed, in a fresh Bash session without another Pavlov workspace sourced. Clone once into a new directory.
 
 ```bash
-git clone -b bori-ds3218-performance https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
+git clone -b bori-ds3218-hybrid https://github.com/nj2eee/Bori-Quadruped-robot-dog.git bori
 cd bori
 source /opt/ros/lyrical/setup.bash
 sudo apt update
@@ -348,7 +332,3 @@ Optional keyboard input requires python3-pygame. Run `ros2 run pavlov_mini_visua
 ## Source and design references
 
 Based on [Bori](https://github.com/nj2eee/Bori-Quadruped-robot-dog/commit/548a852019e1554268000b1d7df8b594b42de339) and Andrés Flores' [Pavlov Mini](https://gitlab.com/anflores/pavlov_mini/-/tree/36d35051bb90fa1935a5e07e084e6ab4c818465a). [Print guide and Blender assembly](hardware/pavlov/3D_printing.md), [original parts](hardware/pavlov/components.md), KiCad projects, legacy eyes sketch and SparkFun library are under hardware/pavlov. The original BOM and boards describe the earlier hardware. Check mounts, belt geometry and power design before fabrication. Original ROS 1 workspace, duplicated video, manufacturing backups and caches are excluded from the ROS build. The body sketch derives from the team's USB-serial version. Retain upstream notices. Some original package licenses remain unspecified.
-
-## Mobile controller planning
-
-See the [mobile controller architecture and hardware planning](docs/mobile-controller-planning.md) for proposed joystick controls, live 3D visualization, telemetry, positional tracking, safety measures, hardware risks and development milestones. For the features available in the simulator today, see the [mobile guide](mobile/README.md). Hardware control remains a proposal.
