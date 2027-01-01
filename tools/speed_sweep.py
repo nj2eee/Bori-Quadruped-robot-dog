@@ -16,7 +16,8 @@ from ds3218 import Actuators
 from pavlov_mini_sim import PavlovMiniSim
 
 
-def trial(path, speed, period, phase, seconds, model='standard', balance=True, profile=None):
+def trial(path, speed, period, phase, seconds, model='standard', balance=True,
+          profile=None, pro_joint='hip2'):
     sampler = Path(get_package_prefix('gait_control_ros2'))/'lib/gait_control_ros2/bori_sample'
     inputs = '0 0 0\n'*100 + f'{speed} 0 0\n'*(seconds*100) + '0 0 0\n'*200
     args = [sampler, path, str(phase), str(period), *map(str, profile or ())]
@@ -36,7 +37,7 @@ def trial(path, speed, period, phase, seconds, model='standard', balance=True, p
     targets = np.loadtxt(lines[1:])[:,order]
     for i,a in zip(sim.index_revolute_joints,targets[0]):
         pb.resetJointState(sim.robot,i,a)
-    motors = Actuators(sim, model=model, balance=balance)
+    motors = Actuators(sim, model=model, balance=balance, pro_joint=pro_joint)
     steps = 240*seconds
     positions = []
     work = squared_torque = 0.
@@ -81,7 +82,9 @@ def main():
     parser.add_argument('--speeds',type=float,nargs='+',default=[.08,.16,.2,.25,.30,.35,.4,.45,.5,.55,.6,.65,.7])
     parser.add_argument('--phases',type=float,nargs='+',default=[0.])
     parser.add_argument('--seconds',type=int,default=6)
-    parser.add_argument('--model',choices=['standard','pro'],default='standard')
+    parser.add_argument('--model',choices=['standard','pro','hybrid'],default='standard')
+    parser.add_argument('--pro-joint',choices=['hip1','hip2','knee'],default='hip2',
+                        help='Joint family fitted with PRO servos in hybrid mode')
     parser.add_argument('--no-balance',action='store_true')
     parser.add_argument('--performance',action='store_true',
                         help='Use the compiled simulator trot instead of --periods')
@@ -99,7 +102,9 @@ def main():
         for period in args.periods:
             for speed in args.speeds:
                 for phase in args.phases:
-                    print(period,speed,phase,trial(path,speed,period,phase,args.seconds,args.model,not args.no_balance),sep=',',flush=True)
+                    print(period,speed,phase,trial(path,speed,period,phase,args.seconds,
+                          args.model,not args.no_balance,pro_joint=args.pro_joint),
+                          sep=',',flush=True)
     pb.disconnect()
 
 
