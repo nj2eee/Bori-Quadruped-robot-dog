@@ -8,7 +8,7 @@ import argparse
 from ament_index_python.packages import get_package_prefix
 import json
 
-def run(path, case, sampler, model='hybrid', pro_joint='hip2'):
+def run(path, case, sampler, model='hybrid', pro_joint='knee'):
     pb.resetSimulation()
     pb.setGravity(0,0,-9.8)
     pb.setTimeStep(1/240)
@@ -48,6 +48,7 @@ def run(path, case, sampler, model='hybrid', pro_joint='hip2'):
     saturated = 0
     max_run = consecutive = 0
     by_joint = np.zeros(12, dtype=int)
+    joint_sq = np.zeros(12)
     start = end = None
     for k in range(-240,240*(n+2)):
         t = k/240
@@ -84,6 +85,7 @@ def run(path, case, sampler, model='hybrid', pro_joint='hip2'):
             limits = np.asarray(m.stall_by_joint)
             limited = np.array([abs(s[3]) >= .999*limit
                                 for s,limit in zip(states,limits)])
+            joint_sq += np.square([s[3] for s in states])
             by_joint += limited
             saturated += int(limited.sum())
             consecutive = consecutive+1 if limited.any() else 0
@@ -109,6 +111,8 @@ def run(path, case, sampler, model='hybrid', pro_joint='hip2'):
         rms_Nm=math.sqrt(sq/(240*n*12)),
         positive_J=energy,peak_rad_s=speed,max_excursion_deg=max(np.degrees(high-low)),
         saturation_pct=100*saturated/(n*240*12),longest_any_ms=max_run*1000/240,
+        saturation_pct_by_joint=dict(zip(m.names,(100*by_joint/(n*240)).tolist())),
+        rms_Nm_by_joint=dict(zip(m.names,np.sqrt(joint_sq/(n*240)).tolist())),
         worst_joint_pct=100*int(by_joint.max())/(n*240),
         completed=completed,final_z=p[2],final_tilt=tilt)),flush=True)
 
@@ -117,7 +121,7 @@ if __name__=='__main__':
     parser.add_argument('cases', nargs='+', choices=('walk','transition','sit','twist'))
     parser.add_argument('--sampler', type=Path, help='Override the installed bori_sample executable')
     parser.add_argument('--model', choices=('standard','pro','hybrid'), default='hybrid')
-    parser.add_argument('--pro-joint', choices=('hip1','hip2','knee'), default='hip2')
+    parser.add_argument('--pro-joint', choices=('hip1','hip2','knee'), default='knee')
     args=parser.parse_args()
     sampler = args.sampler or Path(get_package_prefix('gait_control_ros2'))/'lib/gait_control_ros2/bori_sample'
     pkg=Path(get_package_share_directory('pavlov_mini_description'))

@@ -9,7 +9,7 @@ def clip(x, bound):
 
 class Actuators:
     def __init__(self, sim, voltage=6., mass=2.5, balance=True, model='hybrid',
-                 pro_joint='hip2'):
+                 pro_joint='knee'):
         if not 5 <= voltage <= 6.8 or not 1 <= mass <= 5:
             raise ValueError('Outside model range')
         if model not in ('standard', 'pro', 'hybrid'):

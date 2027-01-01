@@ -11,7 +11,7 @@ def generate_launch_description():
         DeclareLaunchArgument('robot_name', default_value='pavlov_mini'),
         DeclareLaunchArgument('use_gui', default_value='false'),
         DeclareLaunchArgument('servo_model', default_value='hybrid'),
-        DeclareLaunchArgument('pro_joint', default_value='hip2'),
+        DeclareLaunchArgument('pro_joint', default_value='knee'),
         DeclareLaunchArgument(
             'urdf_file',
             default_value=PathJoinSubstitution([

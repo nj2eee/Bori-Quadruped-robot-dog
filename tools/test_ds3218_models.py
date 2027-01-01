@@ -40,6 +40,11 @@ class ActuatorModelTests(unittest.TestCase):
             for leg in ('fl', 'fr', 'bl', 'br'):
                 self.assertEqual(motors.joint_models[motors.names.index(f'{family}_{leg}')], 'pro')
 
+    def test_default_is_four_pro_knees(self):
+        motors = ds3218.Actuators(Sim())
+        self.assertEqual([n for n,m in zip(motors.names,motors.joint_models) if m == 'pro'],
+                         ['knee_fl','knee_fr','knee_bl','knee_br'])
+
     def test_homogeneous_model_modes(self):
         self.assertEqual(set(ds3218.Actuators(Sim(), model='standard').joint_models), {'standard'})
         self.assertEqual(set(ds3218.Actuators(Sim(), model='pro').joint_models), {'pro'})

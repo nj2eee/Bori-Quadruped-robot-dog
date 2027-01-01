@@ -6,7 +6,7 @@ from test_terrain_gait import (Path, math, tempfile, np, pb, pybullet_data,
 from terrain import TiltBoard
 
 
-def trial(path, adaptive, model='standard'):
+def trial(path, adaptive, model='hybrid'):
     pb.resetSimulation()
     pb.setGravity(0,0,-9.8)
     ground=pb.loadURDF('plane.urdf')
@@ -37,7 +37,7 @@ def trial(path, adaptive, model='standard'):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--model', choices=('standard','pro'), default='standard')
+    parser.add_argument('--model', choices=('standard','pro','hybrid'), default='hybrid')
     model=parser.parse_args().model
     print('model',model,flush=True)
     pkg=Path(get_package_share_directory('pavlov_mini_description'))

@@ -16,9 +16,9 @@ from ds3218 import Actuators
 from pavlov_mini_sim import PavlovMiniSim
 
 
-def trial(path, speed, period, phase, seconds, model='standard', balance=True,
-          profile=None, pro_joint='hip2'):
-    sampler = Path(get_package_prefix('gait_control_ros2'))/'lib/gait_control_ros2/bori_sample'
+def trial(path, speed, period, phase, seconds, model='hybrid', balance=True,
+          profile=None, pro_joint='knee', sampler=None):
+    sampler = sampler or Path(get_package_prefix('gait_control_ros2'))/'lib/gait_control_ros2/bori_sample'
     inputs = '0 0 0\n'*100 + f'{speed} 0 0\n'*(seconds*100) + '0 0 0\n'*200
     args = [sampler, path, str(phase), str(period), *map(str, profile or ())]
     result = subprocess.run(args, input=inputs,
@@ -78,12 +78,13 @@ def trial(path, speed, period, phase, seconds, model='standard', balance=True,
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--sampler', type=Path, help='Override the installed bori_sample executable')
     parser.add_argument('--periods',type=float,nargs='+',default=[.56,.46,.40,.34,.28])
     parser.add_argument('--speeds',type=float,nargs='+',default=[.08,.16,.2,.25,.30,.35,.4,.45,.5,.55,.6,.65,.7])
     parser.add_argument('--phases',type=float,nargs='+',default=[0.])
     parser.add_argument('--seconds',type=int,default=6)
-    parser.add_argument('--model',choices=['standard','pro','hybrid'],default='standard')
-    parser.add_argument('--pro-joint',choices=['hip1','hip2','knee'],default='hip2',
+    parser.add_argument('--model',choices=['standard','pro','hybrid'],default='hybrid')
+    parser.add_argument('--pro-joint',choices=['hip1','hip2','knee'],default='knee',
                         help='Joint family fitted with PRO servos in hybrid mode')
     parser.add_argument('--no-balance',action='store_true')
     parser.add_argument('--performance',action='store_true',
@@ -103,7 +104,7 @@ def main():
             for speed in args.speeds:
                 for phase in args.phases:
                     print(period,speed,phase,trial(path,speed,period,phase,args.seconds,
-                          args.model,not args.no_balance,pro_joint=args.pro_joint),
+                          args.model,not args.no_balance,pro_joint=args.pro_joint,sampler=args.sampler),
                           sep=',',flush=True)
     pb.disconnect()
 

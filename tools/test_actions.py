@@ -29,7 +29,7 @@ def frame(sim, label):
     return image.quantize(128)
 
 
-def run(path, name, balance=True, frames=None, model='standard'):
+def run(path, name, balance=True, frames=None, model='hybrid'):
     pb.resetSimulation()
     pb.setGravity(0,0,-9.8)
     floor=pb.loadURDF('plane.urdf')
@@ -89,7 +89,7 @@ if __name__=='__main__':
                 assert max(a[:,1])>.175 and (a[240:,8]==0).sum()>=4
             else:
                 raise AssertionError(f'Untested action {name}')
-        for model in ('standard','pro'):
+        for model in ('standard','pro','hybrid'):
             print('model', model)
             on,off=[run(path,'push',enabled,model=model) for enabled in (True,False)]
             assert np.linalg.norm(on[240:,2:4])<np.linalg.norm(off[240:,2:4])

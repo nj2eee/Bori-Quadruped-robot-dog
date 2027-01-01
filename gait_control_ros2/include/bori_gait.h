@@ -19,7 +19,7 @@ public:
     } trot;
     static constexpr double run_input = .56;
     static constexpr double run_period = .21;
-    static constexpr Trot performance{.58, .170, .014, .075, 0., true};
+    static constexpr Trot performance{.58, .175, .014, .075, .010, true};
 private:
     double blend = 0.;
     bool initialized = false;

@@ -98,7 +98,7 @@ def targets(joints, name, t):
             front = 1 if leg[0] == 'f' else -1
             dip = .010 * (1 - math.cos(2*phase))
             nod = .009 * front * math.sin(2*phase)
-            angles = pose(0, .15 + fade*(nod-dip), .13*fade*math.sin(phase))
+            angles = pose(0, .15 + fade*(nod-dip), .14*fade*math.sin(phase))
         elif name == 'jump':
             # Give the slower standard servo time to extend before the tuck.
             depth = (.15-.047*blend(t,.18,.66)+.067*blend(t,.7,.86)

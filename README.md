@@ -2,9 +2,9 @@
 
 ## Eight DS3218 and four DS3218 PRO servos
 
-The hybrid simulation currently assigns one PRO servo to each leg's `hip2` joint. This is a candidate allocation based on the performance branch's modeled torque and speed tradeoffs. The other eight joints use the standard DS3218 model. Switch among all-standard, all-PRO and hybrid models with the `servo_model` ROS parameter. In hybrid mode, `pro_joint` selects `hip1`, `hip2` or `knee` as the PRO joint family. See [hybrid actuator development and comparison steps](docs/hybrid-servo-development.md).
+Each leg uses standard DS3218s on hip1 and hip2 and a DS3218 PRO on the knee. **Shift + W** selects the simulator’s tuned performance trot. In UTM, front hip2 saturation fell from 6.18% to 4.25% on the left and 4.84% to 4.04% on the right during 100 walk/run pairs. Fast trot speed averaged 0.3352 m/s across eight fixed-step starts. [See the tradeoffs, raw results and reproduction steps](docs/hybrid-servo-development.md).
 
-**Shift + W** uses the performance trot in the flat PyBullet simulator. The revised controller averaged **0.324 m/s** over three six-second UTM runs. [See the endurance report, torque limitations and logs](stress-results/README.md). The [earlier preset benchmarks](VALIDATION.md#speed-tests) predate command smoothing.
+The [standard endurance logs](stress-results/README.md) and [earlier benchmarks](VALIDATION.md) cover previous models. The new performance preset applies to the simulator and offline sampler only.
 
 The 6 V motor limits are estimates. The physical forward command remains capped at 0.06 m/s. Read [DS3218 motion safeguards and UTM results](MOTION_GUARD.md) before commissioning. The bridge now supports optional pack telemetry. Earlier Pi, terrain and feature measurements below are historical PRO results unless specifically marked standard.
 

@@ -100,7 +100,7 @@ class PavlovMiniPybullet(Node):
                 self.declare_parameter('mass_kg',2.5).value,
                 self.declare_parameter('balance',True).value,
                 self.declare_parameter('servo_model','hybrid').value,
-                self.declare_parameter('pro_joint','hip2').value)
+                self.declare_parameter('pro_joint','knee').value)
             self.create_service(SetGait,'/bori_sim/trick',self.trick)
             self.status = self.create_publisher(String,'/bori_sim/action',1)
             self.create_subscription(Twist,'/bori_sim/guarded_vel',self.intent,1)

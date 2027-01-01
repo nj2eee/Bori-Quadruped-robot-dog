@@ -52,7 +52,7 @@ def trial(path, node, pub, commands, assisted, model):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--model', choices=('standard','pro'), default='standard')
+    parser.add_argument('--model', choices=('standard','pro','hybrid'), default='hybrid')
     model = parser.parse_args().model
     print('model', model, flush=True)
     os.environ.update(ROS_DOMAIN_ID='85',ROS_AUTOMATIC_DISCOVERY_RANGE='LOCALHOST')
